@@ -286,11 +286,14 @@ function worldToScreen(px, py, margin, innerW, innerH) {
   return { x: margin + px * innerW, y: margin + py * innerH };
 }
 
-/** r(d) = rMin + (rMax - rMin) * (d / d_max); d_max = current max in-degree. rMax from N and view size. */
+/**
+ * r(d) = rMin + (rMax - rMin) * (d / d_max). rMax from N and view size; rMin = rMax/3 so the
+ * largest disk (max in-degree) is at most 3× the smallest (degree 0).
+ */
 function nodeRadiusRangeForFit(innerW, innerH, N) {
   const d = Math.min(innerW, innerH);
   const rMax = Math.max(3.5, d / (2.15 * Math.sqrt(N) + 5));
-  const rMin = Math.max(1.25, rMax * 0.1);
+  const rMin = rMax / 3;
   return { rMin, rMax };
 }
 
@@ -585,7 +588,7 @@ function runNewSimulation() {
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: first ${spreadCount} spread (40 candidates); others: best of 40 points (min sum distance to placed out-friends). Circle radius ∝ current in-degree (max → largest, scaled to fit). ${hubHighlight} hub ring. Press Play.`,
+    `Ready in ${dt} ms. Layout: first ${spreadCount} spread (40 candidates); others: best of 40 points (min sum distance to placed out-friends). Disk radius: linear in in-degree, max 3× min. ${hubHighlight} hub ring. Press Play.`,
   );
   drawFrame();
 }

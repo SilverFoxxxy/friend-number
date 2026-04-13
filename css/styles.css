@@ -1,0 +1,237 @@
+html[data-theme="dark"] {
+  --bg: #0f1419;
+  --panel: #1a2332;
+  --text: #e7ecf3;
+  --muted: #8b9cb3;
+  --accent: #5b9bd5;
+  --border: rgba(255, 255, 255, 0.08);
+  --input-bg: #121a24;
+  --input-border: rgba(255, 255, 255, 0.12);
+  --btn-bg: #2a3f5c;
+  --btn-text: #e7ecf3;
+  --btn-hover: #355a82;
+}
+html[data-theme="light"] {
+  --bg: #eef1f6;
+  --panel: #ffffff;
+  --text: #1a1f26;
+  --muted: #5a6570;
+  --accent: #1d6fb8;
+  --border: rgba(0, 0, 0, 0.1);
+  --input-bg: #ffffff;
+  --input-border: rgba(0, 0, 0, 0.18);
+  --btn-bg: #1d6fb8;
+  --btn-text: #ffffff;
+  --btn-hover: #185a99;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  margin: 0;
+  padding: 1.5rem;
+  line-height: 1.5;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  max-width: 1200px;
+}
+.top h1 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin: 0;
+}
+#themeToggle {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+#themeToggle:hover {
+  background: var(--btn-hover);
+}
+.top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+#stopBtn {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+#stopBtn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: #c45c5c;
+  background: rgba(196, 92, 92, 0.12);
+}
+#stopBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.75rem;
+  max-width: 1200px;
+}
+.mode-row .label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+.mode-row label.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 1.25rem;
+  margin: 0 0 1rem;
+  max-width: 1200px;
+}
+.controls.hidden {
+  display: none;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.field label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+.field input,
+.field select {
+  width: 9rem;
+  font: inherit;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+}
+.field select {
+  width: 10rem;
+}
+button.run,
+#rebuildCacheBtn {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.45rem 1.1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+button.run {
+  background: var(--accent);
+  color: #fff;
+}
+#rebuildCacheBtn {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+#rebuildCacheBtn:hover {
+  background: var(--btn-hover);
+}
+button.run:hover {
+  filter: brightness(1.08);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+p {
+  color: var(--muted);
+  margin: 0 0 1rem;
+  max-width: 52rem;
+}
+.charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  max-width: 1200px;
+}
+@media (max-width: 900px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+}
+.card {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 1rem 1rem 0.5rem;
+  border: 1px solid var(--border);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.card h2 {
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
+  color: var(--accent);
+}
+.chart-wrap {
+  position: relative;
+  height: 320px;
+}
+#status {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 1rem;
+  max-width: 52rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+#status.error {
+  color: #e07070;
+}
+html[data-theme="light"] #status.error {
+  color: #b32d2d;
+}
+#status .spinner {
+  display: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: deg-spin 0.65s linear infinite;
+}
+#status.loading .spinner {
+  display: block;
+}
+@keyframes deg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

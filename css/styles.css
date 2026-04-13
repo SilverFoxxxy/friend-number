@@ -32,9 +32,17 @@ body {
   background: var(--bg);
   color: var(--text);
   margin: 0;
-  padding: 1.5rem;
+  padding: 1.5rem 1rem;
   line-height: 1.5;
   transition: background 0.2s ease, color 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.page {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
 }
 .top {
   display: flex;
@@ -43,7 +51,7 @@ body {
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.5rem;
-  max-width: 1200px;
+  width: 100%;
 }
 .top h1 {
   font-size: 1.35rem;
@@ -114,7 +122,7 @@ html[data-theme="light"] #playPauseBtn:hover:not(:disabled) {
   align-items: center;
   gap: 0.75rem 1.25rem;
   margin-bottom: 0.75rem;
-  max-width: 1200px;
+  width: 100%;
 }
 .mode-row .label {
   font-size: 0.8rem;
@@ -136,7 +144,7 @@ html[data-theme="light"] #playPauseBtn:hover:not(:disabled) {
   align-items: flex-end;
   gap: 1rem 1.25rem;
   margin: 0 0 1rem;
-  max-width: 1200px;
+  width: 100%;
 }
 .controls.hidden {
   display: none;
@@ -191,19 +199,64 @@ button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
-p {
+.page > p {
   color: var(--muted);
-  margin: 0 0 1rem;
+  margin: 0 auto 1rem;
   max-width: 52rem;
+  width: 100%;
+}
+.plot-view-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+  width: 100%;
+  max-width: 52rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.plot-view-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+#plotViewSelect {
+  font: inherit;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+  min-width: min(100%, 16rem);
+  max-width: 100%;
 }
 .charts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
-  max-width: 1200px;
+  width: 100%;
+}
+.charts.charts--single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 42rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.charts[data-view="all"] .card {
+  display: block;
+}
+.charts:not([data-view="all"]) .card {
+  display: none;
+}
+.charts[data-view="0"] .card[data-prob="0"],
+.charts[data-view="0.25"] .card[data-prob="0.25"],
+.charts[data-view="0.5"] .card[data-prob="0.5"],
+.charts[data-view="0.9"] .card[data-prob="0.9"] {
+  display: block;
 }
 @media (max-width: 900px) {
-  .charts {
+  .charts:not(.charts--single) {
     grid-template-columns: 1fr;
   }
 }
@@ -222,16 +275,83 @@ p {
 .chart-wrap {
   position: relative;
   height: 320px;
+  width: 100%;
 }
 #status {
   font-size: 0.9rem;
   color: var(--muted);
-  margin-bottom: 1rem;
+  margin: 0 auto 1rem;
   max-width: 52rem;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+  justify-content: flex-start;
+}
+@media (max-width: 640px) {
+  body {
+    padding: 1rem 0.75rem;
+  }
+  .top {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .top-actions {
+    justify-content: center;
+  }
+  .top h1 {
+    font-size: 1.15rem;
+  }
+  .mode-row {
+    justify-content: center;
+  }
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .field input,
+  .field select {
+    width: 100%;
+    max-width: none;
+  }
+  #plotViewSelect {
+    width: 100%;
+    max-width: none;
+  }
+  .plot-view-row {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: none;
+  }
+  button.run,
+  #rebuildCacheBtn,
+  #rebuildCacheBtn2,
+  #loadSavedBtn {
+    width: 100%;
+  }
+  .chart-wrap {
+    height: min(52vw, 280px);
+    min-height: 200px;
+  }
+  .card {
+    padding: 0.75rem 0.75rem 0.35rem;
+  }
+  .card h2 {
+    font-size: 0.92rem;
+  }
+}
+@media (max-width: 480px) {
+  .top-actions {
+    width: 100%;
+  }
+  #playPauseBtn,
+  #stopBtn,
+  #themeToggle {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
 #status.error {
   color: #e07070;

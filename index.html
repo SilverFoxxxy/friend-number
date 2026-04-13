@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
+  <main class="page">
   <header class="top">
     <h1>Directed random friendship networks</h1>
     <div class="top-actions">
@@ -67,20 +68,33 @@
     <strong>Preset grid</strong> (cached): <strong>N</strong> ∈ {10, 20, 50, …, 20 000}, <strong>k</strong> ∈ {3, 5, 10, 15, 20, 30, 50} with <strong>k &lt; N</strong>.
     One simulation per (<strong>N</strong>, <strong>p</strong>) runs up to 50 rounds and records every preset <strong>k</strong> along the way. Use <strong>Build preset cache</strong> to fill or refresh storage; while building, if your selected <strong>N</strong> and <strong>k</strong> match a checkpoint, plots update as each <strong>p</strong> finishes that <strong>k</strong>.
     <strong>Pause</strong> / <strong>Play</strong> freezes or resumes only the <strong>animated</strong> run (timer between rounds). <strong>Stop</strong> cancels; <strong>reloading the page</strong> also stops everything.
+    Use <strong>Plots</strong> below to show every <strong>p</strong> or a single pair (histogram + sorted); all four simulations still run either way.
   </p>
   <p id="status"><span class="spinner" aria-hidden="true"></span><span class="status-text">Loading…</span></p>
 
-  <div class="charts">
-    <div class="card"><h2>p = 0% — histogram</h2><div class="chart-wrap"><canvas id="hist0"></canvas></div></div>
-    <div class="card"><h2>p = 0% — sorted (from histogram)</h2><div class="chart-wrap"><canvas id="sort0"></canvas></div></div>
-    <div class="card"><h2>p = 25% — histogram</h2><div class="chart-wrap"><canvas id="hist25"></canvas></div></div>
-    <div class="card"><h2>p = 25% — sorted</h2><div class="chart-wrap"><canvas id="sort25"></canvas></div></div>
-    <div class="card"><h2>p = 50% — histogram</h2><div class="chart-wrap"><canvas id="hist50"></canvas></div></div>
-    <div class="card"><h2>p = 50% — sorted</h2><div class="chart-wrap"><canvas id="sort50"></canvas></div></div>
-    <div class="card"><h2>p = 90% — histogram</h2><div class="chart-wrap"><canvas id="hist90"></canvas></div></div>
-    <div class="card"><h2>p = 90% — sorted</h2><div class="chart-wrap"><canvas id="sort90"></canvas></div></div>
+  <div class="plot-view-row" role="group" aria-label="Which plots to show">
+    <label class="plot-view-label" for="plotViewSelect">Plots</label>
+    <select id="plotViewSelect" title="Show all p values or focus on one pair">
+      <option value="all">All four p (8 panels)</option>
+      <option value="0">p = 0% only (histogram + sorted)</option>
+      <option value="0.25">p = 25% only</option>
+      <option value="0.5">p = 50% only</option>
+      <option value="0.9">p = 90% only</option>
+    </select>
   </div>
 
+  <div class="charts" id="chartsRoot" data-view="all">
+    <div class="card" data-prob="0"><h2>p = 0% — histogram</h2><div class="chart-wrap"><canvas id="hist0"></canvas></div></div>
+    <div class="card" data-prob="0"><h2>p = 0% — sorted (from histogram)</h2><div class="chart-wrap"><canvas id="sort0"></canvas></div></div>
+    <div class="card" data-prob="0.25"><h2>p = 25% — histogram</h2><div class="chart-wrap"><canvas id="hist25"></canvas></div></div>
+    <div class="card" data-prob="0.25"><h2>p = 25% — sorted</h2><div class="chart-wrap"><canvas id="sort25"></canvas></div></div>
+    <div class="card" data-prob="0.5"><h2>p = 50% — histogram</h2><div class="chart-wrap"><canvas id="hist50"></canvas></div></div>
+    <div class="card" data-prob="0.5"><h2>p = 50% — sorted</h2><div class="chart-wrap"><canvas id="sort50"></canvas></div></div>
+    <div class="card" data-prob="0.9"><h2>p = 90% — histogram</h2><div class="chart-wrap"><canvas id="hist90"></canvas></div></div>
+    <div class="card" data-prob="0.9"><h2>p = 90% — sorted</h2><div class="chart-wrap"><canvas id="sort90"></canvas></div></div>
+  </div>
+
+  </main>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -157,6 +157,30 @@ function applyThemeToCharts() {
     }
     ch.update("none");
   }
+  resizeVisibleCharts();
+}
+
+const PLOT_VIEW_VALUES = new Set(["all", "0", "0.25", "0.5", "0.9"]);
+
+function resizeVisibleCharts() {
+  requestAnimationFrame(() => {
+    for (const ch of chartInstances) {
+      const card = ch.canvas.closest(".card");
+      if (!card || card.offsetParent === null) continue;
+      ch.resize();
+    }
+  });
+}
+
+function applyPlotViewSelection() {
+  const sel = document.getElementById("plotViewSelect");
+  const root = document.getElementById("chartsRoot");
+  if (!sel || !root) return;
+  let v = sel.value;
+  if (!PLOT_VIEW_VALUES.has(v)) v = "all";
+  root.dataset.view = v;
+  root.classList.toggle("charts--single", v !== "all");
+  resizeVisibleCharts();
 }
 
 function setTheme(mode) {
@@ -707,6 +731,7 @@ function saveUiState() {
       animSec: document.getElementById("animSec").value,
       savedN: document.getElementById("savedN").value,
       savedK: document.getElementById("savedK").value,
+      plotView: document.getElementById("plotViewSelect").value,
     };
     localStorage.setItem(INPUTS_KEY, JSON.stringify(payload));
   } catch (_) {}
@@ -725,6 +750,9 @@ function restoreUiState() {
     if (o.inputN != null) document.getElementById("inputN").value = String(o.inputN);
     if (o.inputK != null) document.getElementById("inputK").value = String(o.inputK);
     if (o.animSec != null) document.getElementById("animSec").value = String(o.animSec);
+    if (o.plotView != null && PLOT_VIEW_VALUES.has(String(o.plotView))) {
+      document.getElementById("plotViewSelect").value = String(o.plotView);
+    }
     syncModePanels();
     return o;
   } catch (_) {
@@ -1007,6 +1035,16 @@ document.getElementById("rebuildCacheBtn").addEventListener("click", () => runPr
 document.getElementById("rebuildCacheBtn2").addEventListener("click", () => runPresetCacheBuild());
 document.getElementById("stopBtn").addEventListener("click", () => requestRunAbort());
 document.getElementById("playPauseBtn").addEventListener("click", () => toggleAnimationPause());
+document.getElementById("plotViewSelect").addEventListener("change", () => {
+  applyPlotViewSelection();
+  saveUiState();
+});
+
+let resizeChartsT;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeChartsT);
+  resizeChartsT = setTimeout(resizeVisibleCharts, 120);
+});
 
 initTheme();
 const restored = restoreUiState();
@@ -1018,6 +1056,7 @@ if (restored && restored.savedN != null && document.querySelector(`#savedN optio
     document.getElementById("savedK").value = String(restored.savedK);
   }
 }
+applyPlotViewSelection();
 
 requestAnimationFrame(() => {
   if (document.getElementById("modeInput").checked) {

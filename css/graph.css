@@ -147,6 +147,23 @@
   height: 100%;
 }
 
+.degree-hist-wrap {
+  width: 100%;
+  max-width: min(920px, 100%);
+  height: 140px;
+  margin: 0 auto 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+#degreeHistCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 #graphStatus {
   max-width: 52rem;
   width: 100%;
@@ -173,6 +190,10 @@
 }
 
 @media (max-width: 640px) {
+  .degree-hist-wrap {
+    height: 120px;
+  }
+
   .graph-params {
     flex-direction: column;
     align-items: stretch;

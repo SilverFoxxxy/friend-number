@@ -1,8 +1,8 @@
 /**
  * 2D graph view: configurable N, k; p=100% friend-of-friend.
  * Layout: by final in-degree, first spreadCount vertices use max–min spread (40 candidates).
- * Each other vertex: 20 random candidates; pick one minimizing sum of Euclidean distance to
- * already-placed outgoing friends (directed graph).
+ * Each non–spread-prefix vertex: same 40 random candidates; pick one minimizing sum of Euclidean
+ * distance to already-placed outgoing friends. Node disk radii scale with current in-degree (fit).
  */
 const THEME_KEY = "network-degree-theme";
 const GRAPH_PARAMS_KEY = "network-degree-graph-params-v1";
@@ -11,7 +11,6 @@ const VIZ_FOF = 1;
 const FOF_RETRIES = 12;
 const LAYOUT_SPREAD_MAX = 50;
 const LAYOUT_CANDIDATES = 40;
-const NON_HUB_CANDIDATES = 20;
 const LAYOUT_PAD = 0.06;
 const MIN_N = 10;
 const MAX_N = 5000;
@@ -150,10 +149,10 @@ function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount, fi
       }
       placedAmongTop.push({ x, y });
     } else {
-      let bestX = lo + Math.random() * span;
-      let bestY = lo + Math.random() * span;
-      let bestSum = sumDistToPlacedFriends(bestX, bestY, v, finalOut, pos);
-      for (let c = 1; c < NON_HUB_CANDIDATES; c++) {
+      let bestX = lo;
+      let bestY = lo;
+      let bestSum = Infinity;
+      for (let c = 0; c < LAYOUT_CANDIDATES; c++) {
         const cx = lo + Math.random() * span;
         const cy = lo + Math.random() * span;
         const sum = sumDistToPlacedFriends(cx, cy, v, finalOut, pos);
@@ -200,6 +199,8 @@ const state = {
 
 const canvas = document.getElementById("graphCanvas");
 const ctx = canvas.getContext("2d");
+const degreeHistCanvas = document.getElementById("degreeHistCanvas");
+const histCtx = degreeHistCanvas ? degreeHistCanvas.getContext("2d") : null;
 const statusEl = document.getElementById("graphStatus");
 const playBtn = document.getElementById("graphPlayPause");
 const restartBtn = document.getElementById("graphRestart");
@@ -210,6 +211,9 @@ const speedInput = document.getElementById("graphSpeed");
 let dpr = 1;
 let cssW = 600;
 let cssH = 600;
+let histDpr = 1;
+let histCssW = 600;
+let histCssH = 140;
 
 function readTheme() {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -225,6 +229,9 @@ function palette() {
       hub: "rgba(29, 111, 184, 0.92)",
       hubRing: "rgba(29, 111, 184, 0.35)",
       text: "#5a6570",
+      histBar: "rgba(29, 111, 184, 0.75)",
+      histBarBorder: "rgba(29, 111, 184, 0.95)",
+      histGrid: "rgba(0, 0, 0, 0.08)",
     };
   }
   return {
@@ -234,10 +241,13 @@ function palette() {
     hub: "rgba(180, 214, 120, 0.95)",
     hubRing: "rgba(180, 214, 120, 0.28)",
     text: "#8b9cb3",
+    histBar: "rgba(91, 155, 213, 0.75)",
+    histBarBorder: "rgba(120, 190, 255, 0.9)",
+    histGrid: "rgba(255, 255, 255, 0.06)",
   };
 }
 
-function resizeCanvas() {
+function resizeGraphCanvas() {
   const wrap = canvas.parentElement;
   if (!wrap) return;
   const rect = wrap.getBoundingClientRect();
@@ -249,11 +259,126 @@ function resizeCanvas() {
   canvas.style.width = `${cssW}px`;
   canvas.style.height = `${cssH}px`;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function resizeDegreeHistCanvas() {
+  if (!degreeHistCanvas || !histCtx) return;
+  const wrap = degreeHistCanvas.parentElement;
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  histCssW = Math.max(280, Math.floor(rect.width));
+  histCssH = Math.max(120, Math.floor(rect.height));
+  histDpr = Math.min(window.devicePixelRatio || 1, 2);
+  degreeHistCanvas.width = Math.floor(histCssW * histDpr);
+  degreeHistCanvas.height = Math.floor(histCssH * histDpr);
+  degreeHistCanvas.style.width = `${histCssW}px`;
+  degreeHistCanvas.style.height = `${histCssH}px`;
+  histCtx.setTransform(histDpr, 0, 0, histDpr, 0, 0);
+}
+
+function resizeAllCanvases() {
+  resizeGraphCanvas();
+  resizeDegreeHistCanvas();
   drawFrame();
 }
 
 function worldToScreen(px, py, margin, innerW, innerH) {
   return { x: margin + px * innerW, y: margin + py * innerH };
+}
+
+/** r(d) = rMin + (rMax - rMin) * (d / d_max); d_max = current max in-degree. rMax from N and view size. */
+function nodeRadiusRangeForFit(innerW, innerH, N) {
+  const d = Math.min(innerW, innerH);
+  const rMax = Math.max(3.5, d / (2.15 * Math.sqrt(N) + 5));
+  const rMin = Math.max(1.25, rMax * 0.1);
+  return { rMin, rMax };
+}
+
+function buildInDegreeCounts(inDeg, N) {
+  let maxD = 0;
+  for (let i = 0; i < N; i++) if (inDeg[i] > maxD) maxD = inDeg[i];
+  const counts = new Uint32Array(maxD + 1);
+  for (let i = 0; i < N; i++) counts[inDeg[i]]++;
+  let maxC = 0;
+  for (let d = 0; d <= maxD; d++) if (counts[d] > maxC) maxC = counts[d];
+  return { counts, maxD, maxC };
+}
+
+function drawDegreeHistogram(inDegNow, N, roundIdx, totalRounds) {
+  if (!histCtx || !degreeHistCanvas) return;
+  const pal = palette();
+  histCtx.fillStyle = pal.bg;
+  histCtx.fillRect(0, 0, histCssW, histCssH);
+
+  const padL = 40;
+  const padR = 10;
+  const padT = 22;
+  const padB = 28;
+  const plotW = histCssW - padL - padR;
+  const plotH = histCssH - padT - padB;
+  if (plotW < 20 || plotH < 30) return;
+
+  const { counts, maxD, maxC } = buildInDegreeCounts(inDegNow, N);
+  const nBins = maxD + 1;
+  const barGap = nBins > 80 ? 0 : nBins > 40 ? 0.5 : 1;
+  const barW = Math.max(0.5, (plotW - barGap * (nBins - 1)) / nBins);
+  const maxCount = Math.max(1, maxC);
+
+  histCtx.fillStyle = pal.text;
+  histCtx.font = "11px system-ui, sans-serif";
+  histCtx.textAlign = "center";
+  const title =
+    roundIdx === 0
+      ? "In-degree distribution (before round 1)"
+      : `In-degree distribution (after round ${roundIdx} of ${totalRounds})`;
+  histCtx.fillText(title, histCssW / 2, 14);
+
+  histCtx.strokeStyle = pal.histGrid;
+  histCtx.lineWidth = 1;
+  histCtx.beginPath();
+  histCtx.moveTo(padL, padT);
+  histCtx.lineTo(padL, padT + plotH);
+  histCtx.lineTo(padL + plotW, padT + plotH);
+  histCtx.stroke();
+
+  histCtx.textAlign = "center";
+  histCtx.fillStyle = pal.text;
+  histCtx.font = "10px system-ui, sans-serif";
+  histCtx.fillText("in-degree", padL + plotW / 2, histCssH - 6);
+
+  histCtx.save();
+  histCtx.translate(padL, padT + plotH);
+  histCtx.rotate(-Math.PI / 2);
+  histCtx.textAlign = "center";
+  histCtx.fillText("count", -plotH / 2, -28);
+  histCtx.restore();
+
+  let x = padL;
+  for (let d = 0; d <= maxD; d++) {
+    const h = (counts[d] / maxCount) * plotH;
+    histCtx.fillStyle = pal.histBar;
+    histCtx.strokeStyle = pal.histBarBorder;
+    histCtx.lineWidth = 0.5;
+    histCtx.beginPath();
+    histCtx.rect(x, padT + plotH - h, barW, h);
+    histCtx.fill();
+    if (h > 0) histCtx.stroke();
+    x += barW + barGap;
+  }
+
+  if (maxD <= 12 || histCssW / nBins > 14) {
+    histCtx.fillStyle = pal.text;
+    histCtx.font = "9px system-ui, sans-serif";
+    histCtx.textAlign = "center";
+    const step = maxD <= 20 ? 1 : Math.max(1, Math.ceil(maxD / 15));
+    let tx = padL + barW / 2;
+    for (let d = 0; d <= maxD; d++) {
+      if (d % step === 0 || d === maxD) {
+        histCtx.fillText(String(d), tx, padT + plotH + 12);
+      }
+      tx += barW + barGap;
+    }
+  }
 }
 
 function readGraphParamsFromInputs() {
@@ -343,21 +468,21 @@ function drawFrame() {
   }
   ctx.restore();
 
-  const maxDeg = state.maxInAtEnd;
-  const rBase = 1.1;
-  const rScale = N > 400 ? 2.4 : 3.2;
+  const maxDcur = Math.max(1, maxDegInSnapshot(inDegNow));
+  const { rMin, rMax } = nodeRadiusRangeForFit(innerW, innerH, N);
 
   const drawOrder = Array.from({ length: N }, (_, i) => i).sort((a, b) => inDegNow[a] - inDegNow[b]);
 
   for (const k of drawOrder) {
     const d = inDegNow[k];
-    const r = rBase + rScale * Math.sqrt((d + 0.5) / (maxDeg + 0.5));
+    const r = rMin + (rMax - rMin) * (d / maxDcur);
+    const ringExtra = Math.max(2, r * 0.22);
     const p = worldToScreen(state.pos[k].x, state.pos[k].y, margin, innerW, innerH);
     const isHighDeg = state.highDegSet.has(k);
     if (isHighDeg) {
       ctx.beginPath();
       ctx.fillStyle = pal.hubRing;
-      ctx.arc(p.x, p.y, r + 2.2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, r + ringExtra, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.beginPath();
@@ -373,6 +498,8 @@ function drawFrame() {
     margin,
     cssH - 6,
   );
+
+  drawDegreeHistogram(inDegNow, N, state.currentRound, state.vizK);
 }
 
 function maxDegInSnapshot(deg) {
@@ -458,7 +585,7 @@ function runNewSimulation() {
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: first ${spreadCount} spread (40 candidates); others: best of ${NON_HUB_CANDIDATES} random points (min sum distance to placed out-friends). ${hubHighlight} hub ring. Press Play.`,
+    `Ready in ${dt} ms. Layout: first ${spreadCount} spread (40 candidates); others: best of 40 points (min sum distance to placed out-friends). Circle radius ∝ current in-degree (max → largest, scaled to fit). ${hubHighlight} hub ring. Press Play.`,
   );
   drawFrame();
 }
@@ -535,18 +662,20 @@ jumpBtn.addEventListener("click", () => {
 });
 
 window.addEventListener("resize", () => {
-  resizeCanvas();
+  resizeAllCanvases();
 });
 
 if (typeof ResizeObserver !== "undefined" && canvas.parentElement) {
-  new ResizeObserver(() => resizeCanvas()).observe(canvas.parentElement);
+  new ResizeObserver(() => resizeAllCanvases()).observe(canvas.parentElement);
+}
+if (typeof ResizeObserver !== "undefined" && degreeHistCanvas && degreeHistCanvas.parentElement) {
+  new ResizeObserver(() => resizeAllCanvases()).observe(degreeHistCanvas.parentElement);
 }
 
 initTheme();
 restoreGraphParamsToInputs();
-resizeCanvas();
+resizeAllCanvases();
 runNewSimulation();
 requestAnimationFrame(() => {
-  resizeCanvas();
-  drawFrame();
+  resizeAllCanvases();
 });

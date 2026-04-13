@@ -22,7 +22,7 @@ python3 -m http.server 8080
 |------|------------|
 | `index.html` | Выбор режима: ссылки на distribution / hubs; общая тема |
 | `distribution.html` | Гистограммы и кривые, Chart.js (`js/app.js`) |
-| `hubs.html` + `css/graph.css` + `js/graph-viz.js` | 2D-хабы: раскладка (префикс spread + остальные: 20 кандидатов, мин. сумма расстояний к размещённым исходящим друзьям); **N**, **k**, подсветка хабов |
+| `hubs.html` + `css/graph.css` + `js/graph-viz.js` | 2D-хабы: радиус ∝ текущий in-degree; гистограмма степеней; 40 кандидатов для не-префикса; **N**, **k**, подсветка |
 | `css/styles.css` | Темы light/dark (класс **`.btn-theme`**), сетка графиков, формы, домашняя страница |
 | `js/app.js` | Модель, симуляция, Chart.js, `localStorage` |
 

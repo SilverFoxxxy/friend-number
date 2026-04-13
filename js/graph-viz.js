@@ -1,7 +1,8 @@
 /**
  * 2D graph view: configurable N, k; p=100% friend-of-friend.
- * Edge layers per round; layout by final in-degree (spread prefix + uniform rest).
- * Edges drawn with additive blending so overlaps accumulate visually.
+ * Layout: by final in-degree, first spreadCount vertices use max–min spread (40 candidates).
+ * Each other vertex: 20 random candidates; pick one minimizing sum of Euclidean distance to
+ * already-placed outgoing friends (directed graph).
  */
 const THEME_KEY = "network-degree-theme";
 const GRAPH_PARAMS_KEY = "network-degree-graph-params-v1";
@@ -10,6 +11,7 @@ const VIZ_FOF = 1;
 const FOF_RETRIES = 12;
 const LAYOUT_SPREAD_MAX = 50;
 const LAYOUT_CANDIDATES = 40;
+const NON_HUB_CANDIDATES = 20;
 const LAYOUT_PAD = 0.06;
 const MIN_N = 10;
 const MAX_N = 5000;
@@ -77,7 +79,7 @@ function runRecordedSimulation(N, k, fofProb) {
     inDegSnapshots.push(new Uint32Array(inDeg));
   }
 
-  return { inDeg, edgeLayers, inDegSnapshots };
+  return { inDeg, out, edgeLayers, inDegSnapshots };
 }
 
 function dist2(ax, ay, bx, by) {
@@ -95,7 +97,16 @@ function minDist2ToPoints(x, y, points) {
   return m;
 }
 
-function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount) {
+function sumDistToPlacedFriends(cx, cy, v, finalOut, pos) {
+  let s = 0;
+  for (const t of finalOut[v]) {
+    const p = pos[t];
+    if (p) s += Math.sqrt(dist2(cx, cy, p.x, p.y));
+  }
+  return s;
+}
+
+function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount, finalOut) {
   const pos = new Array(N);
   const lo = LAYOUT_PAD;
   const hi = 1 - LAYOUT_PAD;
@@ -139,8 +150,21 @@ function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount) {
       }
       placedAmongTop.push({ x, y });
     } else {
-      x = lo + Math.random() * span;
-      y = lo + Math.random() * span;
+      let bestX = lo + Math.random() * span;
+      let bestY = lo + Math.random() * span;
+      let bestSum = sumDistToPlacedFriends(bestX, bestY, v, finalOut, pos);
+      for (let c = 1; c < NON_HUB_CANDIDATES; c++) {
+        const cx = lo + Math.random() * span;
+        const cy = lo + Math.random() * span;
+        const sum = sumDistToPlacedFriends(cx, cy, v, finalOut, pos);
+        if (sum < bestSum) {
+          bestSum = sum;
+          bestX = cx;
+          bestY = cy;
+        }
+      }
+      x = bestX;
+      y = bestY;
     }
     pos[v] = { x, y };
   }
@@ -413,9 +437,9 @@ function runNewSimulation() {
   stopPlayback();
   setStatus("Simulating…");
   const t0 = performance.now();
-  const { inDeg, edgeLayers, inDegSnapshots } = runRecordedSimulation(N, K, VIZ_FOF);
+  const { inDeg, out: finalOut, edgeLayers, inDegSnapshots } = runRecordedSimulation(N, K, VIZ_FOF);
   const spreadCount = Math.min(LAYOUT_SPREAD_MAX, N);
-  const { pos, highDegSet } = computeLayoutFromDegrees(N, inDeg, spreadCount, hubHighlight);
+  const { pos, highDegSet } = computeLayoutFromDegrees(N, inDeg, spreadCount, hubHighlight, finalOut);
   let mx = 1;
   for (let i = 0; i < N; i++) if (inDeg[i] > mx) mx = inDeg[i];
 
@@ -434,7 +458,7 @@ function runNewSimulation() {
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: first ${spreadCount} by in-degree (40-candidate spread); ${hubHighlight} hub ring. Light mode: dark stacking edges; dark mode: additive glow. Press Play.`,
+    `Ready in ${dt} ms. Layout: first ${spreadCount} spread (40 candidates); others: best of ${NON_HUB_CANDIDATES} random points (min sum distance to placed out-friends). ${hubHighlight} hub ring. Press Play.`,
   );
   drawFrame();
 }

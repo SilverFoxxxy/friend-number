@@ -21,7 +21,7 @@
 
     <p class="graph-lead">
       <strong>p = 100%</strong> friend-of-a-friend (same directed round-robin rule as the distribution page). Set <strong>N</strong>, <strong>k</strong>, and how many <strong>hub</strong> vertices to ring-highlight (top by final in-degree).
-      Each round is a <strong>layer</strong> of <strong>N</strong> new edges (node order) for playback. Layout sorts by final in-degree: the first <strong>min(50, N)</strong> use <strong>40</strong> random candidates each (max min-distance to prior in that prefix); the rest are uniform random.
+      Each round is a <strong>layer</strong> of <strong>N</strong> new edges (node order) for playback. Layout sorts by final in-degree: the first <strong>min(50, N)</strong> use <strong>40</strong> random candidates each (max min-distance to prior in that prefix). Each <strong>other</strong> vertex samples <strong>20</strong> random points and is placed at the one that <strong>minimizes the sum of distances</strong> to its <strong>outgoing friends</strong> that are already placed.
       <strong>Dark mode:</strong> edges use additive blending (brighter where they overlap). <strong>Light mode:</strong> edges are semi-transparent dark strokes that stack for density.
     </p>
 

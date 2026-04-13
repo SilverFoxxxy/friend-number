@@ -28,6 +28,44 @@ function isRunAbortRequested() {
   return runAbortRequested;
 }
 
+let animationPaused = false;
+
+function clearAnimationPause() {
+  animationPaused = false;
+  syncPlayPauseButtonLabel();
+}
+
+function toggleAnimationPause() {
+  animationPaused = !animationPaused;
+  syncPlayPauseButtonLabel();
+}
+
+function syncPlayPauseButtonLabel() {
+  const btn = document.getElementById("playPauseBtn");
+  if (!btn || btn.disabled) return;
+  btn.textContent = animationPaused ? "Play" : "Pause";
+  btn.setAttribute("aria-pressed", animationPaused ? "true" : "false");
+}
+
+function setPlayPauseControlEnabled(on) {
+  const btn = document.getElementById("playPauseBtn");
+  if (!btn) return;
+  btn.disabled = !on;
+  if (!on) {
+    animationPaused = false;
+    btn.textContent = "Pause";
+    btn.setAttribute("aria-pressed", "false");
+  }
+}
+
+/** @throws {UserAbort} */
+async function waitWhilePaused() {
+  while (animationPaused && !isRunAbortRequested()) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  if (isRunAbortRequested()) throw new UserAbort();
+}
+
 const PRESET_N = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 const PRESET_K = [3, 5, 10, 15, 20, 30, 50];
 const PRESET_N_SET = new Set(PRESET_N);
@@ -183,6 +221,10 @@ function sleep(ms) {
 async function sleepInterruptible(ms) {
   const end = performance.now() + ms;
   while (performance.now() < end) {
+    if (isRunAbortRequested()) throw new UserAbort();
+    while (animationPaused && !isRunAbortRequested()) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
     if (isRunAbortRequested()) throw new UserAbort();
     const left = end - performance.now();
     if (left <= 0) break;
@@ -730,6 +772,7 @@ function runInputSimulation(opts) {
 
   setTimeout(async () => {
     clearRunAbort();
+    clearAnimationPause();
     try {
       if (preferCache && isPresetPair(N, K) && loadPlotsFromCache(N, K)) {
         saveUiState();
@@ -742,6 +785,7 @@ function runInputSimulation(opts) {
 
       const animTotalSec = readAnimTotalSec();
       const frameSec = animTotalSec / K;
+      setPlayPauseControlEnabled(true);
       const { tWall, bundle } = await runInputSimulationLive(N, K, animTotalSec);
 
       const root = getCacheRoot();
@@ -767,6 +811,7 @@ function runInputSimulation(opts) {
         setStatusMessage(String(e && e.message ? e.message : e), true);
       }
     } finally {
+      setPlayPauseControlEnabled(false);
       setBusy(false, busyIds);
     }
   }, 0);
@@ -781,6 +826,7 @@ async function runInputSimulationLive(N, K, animTotalSec) {
   let chartsCreated = false;
 
   for (let r = 0; r < K; r++) {
+    await waitWhilePaused();
     if (isRunAbortRequested()) throw new UserAbort();
     for (let si = 0; si < sims.length; si++) sims[si].addRound();
 
@@ -842,6 +888,7 @@ function loadSavedPlots() {
 
 async function runPresetCacheBuild() {
   clearRunAbort();
+  clearAnimationPause();
   const statusEl = document.getElementById("status");
   statusEl.classList.remove("error");
   setBusy(true, [
@@ -959,6 +1006,7 @@ document.getElementById("loadSavedBtn").addEventListener("click", () => {
 document.getElementById("rebuildCacheBtn").addEventListener("click", () => runPresetCacheBuild());
 document.getElementById("rebuildCacheBtn2").addEventListener("click", () => runPresetCacheBuild());
 document.getElementById("stopBtn").addEventListener("click", () => requestRunAbort());
+document.getElementById("playPauseBtn").addEventListener("click", () => toggleAnimationPause());
 
 initTheme();
 const restored = restoreUiState();

@@ -11,6 +11,7 @@
   <header class="top">
     <h1>Directed random friendship networks</h1>
     <div class="top-actions">
+      <button type="button" id="playPauseBtn" disabled title="Pause or resume the animated run" aria-pressed="false">Pause</button>
       <button type="button" id="stopBtn" disabled title="Cancel animated run or preset cache build">Stop</button>
       <button type="button" id="themeToggle" aria-pressed="false" aria-label="Switch between light and dark theme">Light mode</button>
     </div>
@@ -65,7 +66,7 @@
   <p>
     <strong>Preset grid</strong> (cached): <strong>N</strong> ∈ {10, 20, 50, …, 20 000}, <strong>k</strong> ∈ {3, 5, 10, 15, 20, 30, 50} with <strong>k &lt; N</strong>.
     One simulation per (<strong>N</strong>, <strong>p</strong>) runs up to 50 rounds and records every preset <strong>k</strong> along the way. Use <strong>Build preset cache</strong> to fill or refresh storage; while building, if your selected <strong>N</strong> and <strong>k</strong> match a checkpoint, plots update as each <strong>p</strong> finishes that <strong>k</strong>.
-    Use <strong>Stop</strong> to cancel a long run; <strong>reloading the page</strong> also cancels everything (nothing keeps running in the background).
+    <strong>Pause</strong> / <strong>Play</strong> freezes or resumes only the <strong>animated</strong> run (timer between rounds). <strong>Stop</strong> cancels; <strong>reloading the page</strong> also stops everything.
   </p>
   <p id="status"><span class="spinner" aria-hidden="true"></span><span class="status-text">Loading…</span></p>
 

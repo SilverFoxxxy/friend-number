@@ -68,6 +68,28 @@ body {
   align-items: center;
   gap: 0.5rem;
 }
+#playPauseBtn {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  min-width: 4.5rem;
+}
+#playPauseBtn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(91, 155, 213, 0.12);
+}
+html[data-theme="light"] #playPauseBtn:hover:not(:disabled) {
+  background: rgba(29, 111, 184, 0.1);
+}
+#playPauseBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 #stopBtn {
   font: inherit;
   cursor: pointer;

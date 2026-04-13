@@ -391,12 +391,14 @@ function worldToScreen(px, py, margin, innerW, innerH) {
 }
 
 /**
- * r(d) = rMin + (rMax - rMin) * (d / d_max). rMax from N and view size; rMin = rMax/3 so the
- * largest disk (max in-degree) is at most 3× the smallest (degree 0).
+ * r(d) = rMin + (rMax - rMin) * (d / d_max). Small “star” dots: tight caps + scale vs fit formula.
+ * rMin = rMax/3 (max in-degree at most 3× degree-0).
  */
 function nodeRadiusRangeForFit(innerW, innerH, N) {
   const d = Math.min(innerW, innerH);
-  const rMax = Math.max(3.5, d / (2.15 * Math.sqrt(N) + 5));
+  const fitHint = d / (2.15 * Math.sqrt(N) + 5);
+  const STAR = 0.2;
+  const rMax = Math.max(1.35, Math.min(3.6, fitHint * STAR));
   const rMin = rMax / 3;
   return { rMin, rMax };
 }
@@ -583,7 +585,7 @@ function drawFrame() {
   for (const k of drawOrder) {
     const d = inDegNow[k];
     const r = rMin + (rMax - rMin) * (d / maxDcur);
-    const ringExtra = Math.max(2, r * 0.22);
+    const ringExtra = Math.max(0.9, r * 0.5);
     const p = worldToScreen(state.pos[k].x, state.pos[k].y, margin, innerW, innerH);
     const isHighDeg = state.highDegSet.has(k);
     if (isHighDeg) {

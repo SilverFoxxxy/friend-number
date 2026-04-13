@@ -1,16 +1,19 @@
 /**
- * 2D graph view: N=1000, k=15, p=100% friend-of-friend.
+ * 2D graph view: N=150, k=15, p=100% friend-of-friend.
  * Edges are recorded per round (layer): layer r lists the N new directed edges added in that round.
- * Layout uses final in-degree (hubs = high in-degree): place vertices high → low; first 50 use
+ * Layout uses final in-degree: place vertices high → low; first LAYOUT_SPREAD_COUNT use
  * 40 random candidates each and pick the one farthest (max min-distance) from already placed among
- * those 50; remaining vertices uniform random in the square.
+ * that prefix; remaining vertices uniform random. Only HUB_HIGHLIGHT_COUNT top in-degree nodes
+ * get the bright “hub” ring when drawing.
  */
 const THEME_KEY = "network-degree-theme";
-const VIZ_N = 1000;
+const VIZ_N = 150;
 const VIZ_K = 15;
 const VIZ_FOF = 1;
 const FOF_RETRIES = 12;
-const LAYOUT_TOP_BY_DEG = 50;
+/** How many highest–in-degree vertices use the max–min spread placement rule. */
+const LAYOUT_SPREAD_COUNT = 50;
+const HUB_HIGHLIGHT_COUNT = 10;
 const LAYOUT_CANDIDATES = 40;
 const LAYOUT_PAD = 0.06;
 
@@ -96,9 +99,9 @@ function minDist2ToPoints(x, y, points) {
 }
 
 /**
- * Order by final in-degree (desc). First LAYOUT_TOP_BY_DEG: each step sample LAYOUT_CANDIDATES
+ * Order by final in-degree (desc). First min(LAYOUT_SPREAD_COUNT, N): each step sample LAYOUT_CANDIDATES
  * uniform points and keep the one with largest min-distance to already placed in that prefix.
- * Rest: uniform random. Returns positions and the set of the top in-degree vertices (for styling).
+ * Rest: uniform random. Returns positions and the top HUB_HIGHLIGHT_COUNT ids for hub styling.
  */
 function computeLayoutFromDegrees(N, finalInDeg) {
   const pos = new Array(N);
@@ -113,13 +116,15 @@ function computeLayoutFromDegrees(N, finalInDeg) {
     return a - b;
   });
 
+  const spreadCount = Math.min(LAYOUT_SPREAD_COUNT, N);
+  const highlightCount = Math.min(HUB_HIGHLIGHT_COUNT, N);
   const placedAmongTop = [];
 
   for (let rank = 0; rank < N; rank++) {
     const v = order[rank];
     let x;
     let y;
-    if (rank < LAYOUT_TOP_BY_DEG) {
+    if (rank < spreadCount) {
       if (placedAmongTop.length === 0) {
         x = lo + Math.random() * span;
         y = lo + Math.random() * span;
@@ -148,7 +153,7 @@ function computeLayoutFromDegrees(N, finalInDeg) {
     pos[v] = { x, y };
   }
 
-  const highDegSet = new Set(order.slice(0, LAYOUT_TOP_BY_DEG));
+  const highDegSet = new Set(order.slice(0, highlightCount));
   return { pos, highDegSet };
 }
 
@@ -334,7 +339,7 @@ function tick() {
     stopPlayback();
     syncPlayLabel();
     setStatus(
-      `Complete: ${VIZ_N} nodes, ${VIZ_K} layers, ${VIZ_N * VIZ_K} directed edges. Ring: ${LAYOUT_TOP_BY_DEG} vertices with highest final in-degree (hubs).`,
+      `Complete: ${VIZ_N} nodes, ${VIZ_K} layers, ${VIZ_N * VIZ_K} directed edges. Ring: top ${HUB_HIGHLIGHT_COUNT} by final in-degree (hubs).`,
     );
   } else {
     scheduleNextFrame();
@@ -359,7 +364,7 @@ function runNewSimulation() {
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: by final in-degree, top ${LAYOUT_TOP_BY_DEG} spread via ${LAYOUT_CANDIDATES} candidates; others uniform. Press Play.`,
+    `Ready in ${dt} ms. Layout: by final in-degree, first ${Math.min(LAYOUT_SPREAD_COUNT, VIZ_N)} spread via ${LAYOUT_CANDIDATES} candidates; hubs highlighted: top ${HUB_HIGHLIGHT_COUNT}. Press Play.`,
   );
   drawFrame();
 }

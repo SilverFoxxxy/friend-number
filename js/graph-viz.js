@@ -1,18 +1,18 @@
 /**
  * 2D graph view: N=1000, k=15, p=100% friend-of-friend.
- * Layout: final hubs (top in-degree) at random positions; other nodes jittered toward
- * hubs they link to (out-neighbors). Animate cumulative directed edges round by round.
+ * Edges are recorded per round (layer): layer r lists the N new directed edges added in that round.
+ * Layout uses final in-degree (hubs = high in-degree): place vertices high → low; first 50 use
+ * 40 random candidates each and pick the one farthest (max min-distance) from already placed among
+ * those 50; remaining vertices uniform random in the square.
  */
 const THEME_KEY = "network-degree-theme";
 const VIZ_N = 1000;
 const VIZ_K = 15;
 const VIZ_FOF = 1;
 const FOF_RETRIES = 12;
-const HUB_FRACTION = 0.035;
-const HUB_MIN = 24;
-const HUB_MAX = 72;
-const LAYOUT_JITTER = 0.11;
-const LAYOUT_FALLBACK_SPREAD = 0.38;
+const LAYOUT_TOP_BY_DEG = 50;
+const LAYOUT_CANDIDATES = 40;
+const LAYOUT_PAD = 0.06;
 
 function pickRandomFromSet(s) {
   const n = s.size;
@@ -63,7 +63,8 @@ function addOneFriendDirected(i, chosen, out, inDeg, N, fofProb) {
 function runRecordedSimulation(N, k, fofProb) {
   const inDeg = new Uint32Array(N);
   const out = Array.from({ length: N }, () => new Set());
-  const rounds = [];
+  /** Layer r: for each source i, target j of the edge added in round r (after this round, out-degree = r + 1). */
+  const edgeLayers = [];
   const inDegSnapshots = [];
 
   for (let r = 0; r < k; r++) {
@@ -72,86 +73,99 @@ function runRecordedSimulation(N, k, fofProb) {
       const j = addOneFriendDirected(i, out[i], out, inDeg, N, fofProb);
       step[i] = j;
     }
-    rounds.push(step);
+    edgeLayers.push(step);
     inDegSnapshots.push(new Uint32Array(inDeg));
   }
 
-  return { inDeg, out, rounds, inDegSnapshots };
+  return { inDeg, edgeLayers, inDegSnapshots };
 }
 
-function computeHubSet(N, finalInDeg) {
-  let hubCount = Math.round(N * HUB_FRACTION);
-  hubCount = Math.min(HUB_MAX, Math.max(HUB_MIN, hubCount));
-  const order = Array.from({ length: N }, (_, i) => i).sort((a, b) => finalInDeg[b] - finalInDeg[a]);
-  return new Set(order.slice(0, hubCount));
+function dist2(ax, ay, bx, by) {
+  const dx = ax - bx;
+  const dy = ay - by;
+  return dx * dx + dy * dy;
 }
 
-function clamp01(x, lo, hi) {
-  return Math.min(hi, Math.max(lo, x));
+function minDist2ToPoints(x, y, points) {
+  let m = Infinity;
+  for (let p = 0; p < points.length; p++) {
+    const d = dist2(x, y, points[p].x, points[p].y);
+    if (d < m) m = d;
+  }
+  return m;
 }
 
-function computeLayout(N, finalOut, hubSet) {
+/**
+ * Order by final in-degree (desc). First LAYOUT_TOP_BY_DEG: each step sample LAYOUT_CANDIDATES
+ * uniform points and keep the one with largest min-distance to already placed in that prefix.
+ * Rest: uniform random. Returns positions and the set of the top in-degree vertices (for styling).
+ */
+function computeLayoutFromDegrees(N, finalInDeg) {
   const pos = new Array(N);
-  const pad = 0.06;
-  const span = 1 - 2 * pad;
+  const lo = LAYOUT_PAD;
+  const hi = 1 - LAYOUT_PAD;
+  const span = hi - lo;
 
-  for (const h of hubSet) {
-    pos[h] = { x: pad + Math.random() * span, y: pad + Math.random() * span };
-  }
+  const order = Array.from({ length: N }, (_, i) => i);
+  order.sort((a, b) => {
+    const d = finalInDeg[b] - finalInDeg[a];
+    if (d !== 0) return d;
+    return a - b;
+  });
 
-  let cx = 0;
-  let cy = 0;
-  let hn = 0;
-  for (const h of hubSet) {
-    cx += pos[h].x;
-    cy += pos[h].y;
-    hn++;
-  }
-  cx /= hn;
-  cy /= hn;
+  const placedAmongTop = [];
 
-  for (let i = 0; i < N; i++) {
-    if (hubSet.has(i)) continue;
-    const targets = [];
-    for (const t of finalOut[i]) targets.push(t);
-    const hubTargs = targets.filter((t) => hubSet.has(t));
-    if (hubTargs.length > 0) {
-      let sx = 0;
-      let sy = 0;
-      for (const t of hubTargs) {
-        sx += pos[t].x;
-        sy += pos[t].y;
+  for (let rank = 0; rank < N; rank++) {
+    const v = order[rank];
+    let x;
+    let y;
+    if (rank < LAYOUT_TOP_BY_DEG) {
+      if (placedAmongTop.length === 0) {
+        x = lo + Math.random() * span;
+        y = lo + Math.random() * span;
+      } else {
+        let bestX = lo;
+        let bestY = lo;
+        let bestMinD2 = -1;
+        for (let c = 0; c < LAYOUT_CANDIDATES; c++) {
+          const cx = lo + Math.random() * span;
+          const cy = lo + Math.random() * span;
+          const m2 = minDist2ToPoints(cx, cy, placedAmongTop);
+          if (m2 > bestMinD2) {
+            bestMinD2 = m2;
+            bestX = cx;
+            bestY = cy;
+          }
+        }
+        x = bestX;
+        y = bestY;
       }
-      const m = hubTargs.length;
-      pos[i] = {
-        x: clamp01(sx / m + (Math.random() - 0.5) * LAYOUT_JITTER * 2, 0.02, 0.98),
-        y: clamp01(sy / m + (Math.random() - 0.5) * LAYOUT_JITTER * 2, 0.02, 0.98),
-      };
+      placedAmongTop.push({ x, y });
     } else {
-      pos[i] = {
-        x: clamp01(cx + (Math.random() - 0.5) * LAYOUT_FALLBACK_SPREAD, 0.02, 0.98),
-        y: clamp01(cy + (Math.random() - 0.5) * LAYOUT_FALLBACK_SPREAD, 0.02, 0.98),
-      };
+      x = lo + Math.random() * span;
+      y = lo + Math.random() * span;
     }
+    pos[v] = { x, y };
   }
 
-  return pos;
+  const highDegSet = new Set(order.slice(0, LAYOUT_TOP_BY_DEG));
+  return { pos, highDegSet };
 }
 
-function buildCumulativeEdges(rounds, upToRoundExclusive) {
+function buildCumulativeEdges(edgeLayers, upToRoundExclusive) {
   const edges = [];
-  const cap = Math.min(upToRoundExclusive, rounds.length);
+  const cap = Math.min(upToRoundExclusive, edgeLayers.length);
   for (let r = 0; r < cap; r++) {
-    const step = rounds[r];
+    const step = edgeLayers[r];
     for (let i = 0; i < step.length; i++) edges.push([i, step[i]]);
   }
   return edges;
 }
 
 const state = {
-  rounds: null,
+  edgeLayers: null,
   inDegSnapshots: null,
-  hubSet: null,
+  highDegSet: null,
   pos: null,
   currentRound: 0,
   playing: false,
@@ -218,7 +232,7 @@ function worldToScreen(px, py, margin, innerW, innerH) {
 }
 
 function drawFrame() {
-  if (!state.rounds || !state.pos) return;
+  if (!state.edgeLayers || !state.pos) return;
 
   const pal = palette();
   ctx.fillStyle = pal.bg;
@@ -228,7 +242,7 @@ function drawFrame() {
   const innerW = cssW - 2 * margin;
   const innerH = cssH - 2 * margin;
 
-  const edges = buildCumulativeEdges(state.rounds, state.currentRound);
+  const edges = buildCumulativeEdges(state.edgeLayers, state.currentRound);
   const inDegNow =
     state.currentRound === 0
       ? new Uint32Array(VIZ_N)
@@ -256,15 +270,15 @@ function drawFrame() {
     const d = inDegNow[k];
     const r = rBase + rScale * Math.sqrt((d + 0.5) / (maxDeg + 0.5));
     const p = worldToScreen(state.pos[k].x, state.pos[k].y, margin, innerW, innerH);
-    const isHub = state.hubSet.has(k);
-    if (isHub) {
+    const isHighDeg = state.highDegSet.has(k);
+    if (isHighDeg) {
       ctx.beginPath();
       ctx.fillStyle = pal.hubRing;
       ctx.arc(p.x, p.y, r + 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.beginPath();
-    ctx.fillStyle = isHub ? pal.hub : pal.node;
+    ctx.fillStyle = isHighDeg ? pal.hub : pal.node;
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
   }
@@ -310,7 +324,7 @@ function scheduleNextFrame() {
 
 function tick() {
   state.timer = null;
-  if (!state.playing || !state.rounds) return;
+  if (!state.playing || !state.edgeLayers) return;
   if (state.currentRound < VIZ_K) {
     state.currentRound++;
     drawFrame();
@@ -319,7 +333,9 @@ function tick() {
   if (state.currentRound >= VIZ_K) {
     stopPlayback();
     syncPlayLabel();
-    setStatus(`Complete: ${VIZ_N} nodes, ${VIZ_K} rounds, ${VIZ_N * VIZ_K} directed edges. Bright nodes are top-${(100 * HUB_FRACTION).toFixed(1)}% in-degree (hubs).`);
+    setStatus(
+      `Complete: ${VIZ_N} nodes, ${VIZ_K} layers, ${VIZ_N * VIZ_K} directed edges. Ring: ${LAYOUT_TOP_BY_DEG} vertices with highest final in-degree (hubs).`,
+    );
   } else {
     scheduleNextFrame();
   }
@@ -329,21 +345,22 @@ function runNewSimulation() {
   stopPlayback();
   setStatus("Simulating…");
   const t0 = performance.now();
-  const { inDeg, out, rounds, inDegSnapshots } = runRecordedSimulation(VIZ_N, VIZ_K, VIZ_FOF);
-  const hubSet = computeHubSet(VIZ_N, inDeg);
-  const pos = computeLayout(VIZ_N, out, hubSet);
+  const { inDeg, edgeLayers, inDegSnapshots } = runRecordedSimulation(VIZ_N, VIZ_K, VIZ_FOF);
+  const { pos, highDegSet } = computeLayoutFromDegrees(VIZ_N, inDeg);
   let mx = 1;
   for (let i = 0; i < VIZ_N; i++) if (inDeg[i] > mx) mx = inDeg[i];
 
-  state.rounds = rounds;
+  state.edgeLayers = edgeLayers;
   state.inDegSnapshots = inDegSnapshots;
-  state.hubSet = hubSet;
+  state.highDegSet = highDegSet;
   state.pos = pos;
   state.maxInAtEnd = mx;
   state.currentRound = 0;
 
   const dt = (performance.now() - t0).toFixed(0);
-  setStatus(`Ready in ${dt} ms. ${hubSet.size} hub positions fixed; other nodes sit near hubs they link to. Press Play.`);
+  setStatus(
+    `Ready in ${dt} ms. Layout: by final in-degree, top ${LAYOUT_TOP_BY_DEG} spread via ${LAYOUT_CANDIDATES} candidates; others uniform. Press Play.`,
+  );
   drawFrame();
 }
 
@@ -372,7 +389,7 @@ document.getElementById("graphThemeToggle").addEventListener("click", () => {
 });
 
 playBtn.addEventListener("click", () => {
-  if (!state.rounds) return;
+  if (!state.edgeLayers) return;
   if (state.playing) {
     stopPlayback();
     syncPlayLabel();
@@ -393,7 +410,7 @@ restartBtn.addEventListener("click", () => {
 });
 
 stepBtn.addEventListener("click", () => {
-  if (!state.rounds) return;
+  if (!state.edgeLayers) return;
   stopPlayback();
   syncPlayLabel();
   if (state.currentRound < VIZ_K) {
@@ -404,7 +421,7 @@ stepBtn.addEventListener("click", () => {
 });
 
 jumpBtn.addEventListener("click", () => {
-  if (!state.rounds) return;
+  if (!state.edgeLayers) return;
   stopPlayback();
   syncPlayLabel();
   state.currentRound = VIZ_K;

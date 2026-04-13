@@ -21,9 +21,10 @@
 
     <p class="graph-lead">
       <strong>N = 1000</strong> nodes, <strong>k = 15</strong> outgoing friends each, <strong>p = 100%</strong> (always try friend-of-a-friend when possible).
-      The simulation matches the main page’s directed round-robin rule. After a full run, the <strong>top ~3.5% by in-degree</strong> are treated as <strong>hubs</strong>:
-      they get random positions in the square; every other node is placed with random jitter <strong>closer to the hubs it links to</strong> (outgoing edges).
-      Press <strong>Play</strong> to reveal rounds one by one and watch hubs thicken with incoming edges.
+      The simulation matches the main page’s directed round-robin rule. Each of the <strong>k</strong> rounds is stored as a <strong>layer</strong> (the <strong>N</strong> new edges added that round, in node order) for the animation.
+      <strong>Layout</strong> uses final <strong>in-degree</strong> (hubs = high degree): vertices are placed from <strong>highest in-degree to lowest</strong>.
+      The <strong>first 50</strong> in that order each sample <strong>40</strong> random points in the square and take the one <strong>farthest</strong> (largest minimum distance) from the already placed among those 50; the <strong>other 950</strong> are uniform random.
+      Press <strong>Play</strong> to reveal layers and watch high–in-degree nodes grow.
     </p>
 
     <div class="graph-controls" role="group" aria-label="Animation controls">

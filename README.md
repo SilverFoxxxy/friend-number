@@ -14,7 +14,7 @@ cd friend-number
 python3 -m http.server 8080
 ```
 
-Откройте `http://localhost:8080` — так корректно отдаются пути `css/` и `js/`. Двойной клик по `index.html` тоже часто работает для `file://`.
+Откройте `http://localhost:8080` — так корректно отдаются пути `css/` и `js/`. Графический просмотр: `http://localhost:8080/graph.html`. Двойной клик по `index.html` тоже часто работает для `file://`.
 
 ## Структура проекта
 
@@ -23,6 +23,7 @@ python3 -m http.server 8080
 | `index.html` | Разметка и подключение стилей/скриптов |
 | `css/styles.css` | Темы light/dark, сетка графиков, формы |
 | `js/app.js` | Модель, симуляция, Chart.js, `localStorage` |
+| `graph.html` + `css/graph.css` + `js/graph-viz.js` | Вторая страница: 2D-раскладка и пошаговая анимация рёбер при **p = 100%**, **N = 1000**, **k = 15** |
 
 ## Модель (кратко)
 

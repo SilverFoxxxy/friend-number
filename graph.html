@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>friend-number — graph view (hubs)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/graph.css" />
+</head>
+<body>
+  <main class="page graph-page">
+    <nav class="graph-nav" aria-label="Page">
+      <a href="index.html">← Degree plots</a>
+    </nav>
+    <header class="top">
+      <h1>Graph view: friend-of-friend (p = 100%)</h1>
+      <div class="top-actions">
+        <button type="button" id="graphThemeToggle" aria-pressed="false" aria-label="Switch between light and dark theme">Light mode</button>
+      </div>
+    </header>
+
+    <p class="graph-lead">
+      <strong>N = 1000</strong> nodes, <strong>k = 15</strong> outgoing friends each, <strong>p = 100%</strong> (always try friend-of-a-friend when possible).
+      The simulation matches the main page’s directed round-robin rule. After a full run, the <strong>top ~3.5% by in-degree</strong> are treated as <strong>hubs</strong>:
+      they get random positions in the square; every other node is placed with random jitter <strong>closer to the hubs it links to</strong> (outgoing edges).
+      Press <strong>Play</strong> to reveal rounds one by one and watch hubs thicken with incoming edges.
+    </p>
+
+    <div class="graph-controls" role="group" aria-label="Animation controls">
+      <button type="button" id="graphPlayPause" aria-pressed="false">Play</button>
+      <button type="button" id="graphStep" class="secondary">Step</button>
+      <button type="button" id="graphJumpEnd" class="secondary">Show all rounds</button>
+      <button type="button" id="graphRestart" class="secondary">New random run</button>
+      <div class="field">
+        <label for="graphSpeed">Delay (ms)</label>
+        <input id="graphSpeed" type="number" min="80" max="3000" step="20" value="450" inputmode="numeric" />
+      </div>
+    </div>
+
+    <div class="graph-canvas-wrap">
+      <canvas id="graphCanvas" width="600" height="600" aria-label="Network layout and edges"></canvas>
+    </div>
+
+    <p id="graphStatus" aria-live="polite"></p>
+  </main>
+  <script src="js/graph-viz.js"></script>
+</body>
+</html>

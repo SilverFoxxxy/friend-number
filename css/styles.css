@@ -58,6 +58,18 @@ body {
   font-weight: 600;
   margin: 0;
 }
+.sub-nav {
+  width: 100%;
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+}
+.sub-nav a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.sub-nav a:hover {
+  text-decoration: underline;
+}
 #themeToggle {
   font: inherit;
   cursor: pointer;

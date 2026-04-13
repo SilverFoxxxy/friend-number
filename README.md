@@ -14,16 +14,17 @@ cd friend-number
 python3 -m http.server 8080
 ```
 
-Откройте `http://localhost:8080` — так корректно отдаются пути `css/` и `js/`. Графический просмотр: `http://localhost:8080/graph.html`. Двойной клик по `index.html` тоже часто работает для `file://`.
+Откройте `http://localhost:8080` — стартовая страница **`index.html`** ведёт к **`distribution.html`** (распределения) и **`hubs.html`** (2D-граф). Двойной клик по `index.html` часто работает для `file://`.
 
 ## Структура проекта
 
 | Путь | Назначение |
 |------|------------|
-| `index.html` | Разметка и подключение стилей/скриптов |
-| `css/styles.css` | Темы light/dark, сетка графиков, формы |
+| `index.html` | Выбор режима: ссылки на distribution / hubs; общая тема |
+| `distribution.html` | Гистограммы и кривые, Chart.js (`js/app.js`) |
+| `hubs.html` + `css/graph.css` + `js/graph-viz.js` | 2D-хабы: **N**, **k**, число подсвечиваемых вершин; тёмная тема — additive рёбра, светлая — тёмные полупрозрачные |
+| `css/styles.css` | Темы light/dark (класс **`.btn-theme`**), сетка графиков, формы, домашняя страница |
 | `js/app.js` | Модель, симуляция, Chart.js, `localStorage` |
-| `graph.html` + `css/graph.css` + `js/graph-viz.js` | Вторая страница: настраиваемые **N**, **k**, число подсвечиваемых хабов; слои рёбер; раскладка по in-degree; рёбра с **additive**-смешиванием; **p = 100%** |
 
 ## Модель (кратко)
 
@@ -47,7 +48,7 @@ python3 -m http.server 8080
 
 ## Зависимости
 
-- [Chart.js 4.4.1](https://www.chartjs.org/) (CDN в `index.html`).
+- [Chart.js 4.4.1](https://www.chartjs.org/) (CDN в `distribution.html`).
 
 ## Лицензия
 

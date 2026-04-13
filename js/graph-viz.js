@@ -196,7 +196,7 @@ function palette() {
   if (light) {
     return {
       bg: "#eef1f6",
-      edgeAdd: "rgba(25, 85, 170, 0.1)",
+      edgeDarkStack: "rgba(18, 28, 48, 0.085)",
       node: "rgba(90, 101, 112, 0.55)",
       hub: "rgba(29, 111, 184, 0.92)",
       hubRing: "rgba(29, 111, 184, 0.35)",
@@ -297,11 +297,17 @@ function drawFrame() {
       ? new Uint32Array(N)
       : state.inDegSnapshots[Math.min(state.currentRound - 1, state.inDegSnapshots.length - 1)];
 
+  const light = readTheme() === "light";
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
   ctx.lineWidth = Math.max(0.75, 1.1);
   ctx.lineCap = "round";
-  ctx.strokeStyle = pal.edgeAdd;
+  if (light) {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = pal.edgeDarkStack;
+  } else {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = pal.edgeAdd;
+  }
   for (let e = 0; e < edges.length; e++) {
     const [a, b] = edges[e];
     const pa = worldToScreen(state.pos[a].x, state.pos[a].y, margin, innerW, innerH);
@@ -428,7 +434,7 @@ function runNewSimulation() {
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: first ${spreadCount} by in-degree (40-candidate spread); ${hubHighlight} hub ring. Edges use additive blend. Press Play.`,
+    `Ready in ${dt} ms. Layout: first ${spreadCount} by in-degree (40-candidate spread); ${hubHighlight} hub ring. Light mode: dark stacking edges; dark mode: additive glow. Press Play.`,
   );
   drawFrame();
 }

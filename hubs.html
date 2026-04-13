@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>friend-number — graph view (hubs)</title>
+  <title>friend-number — hubs graph</title>
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/graph.css" />
 </head>
 <body>
   <main class="page graph-page">
     <nav class="graph-nav" aria-label="Page">
-      <a href="index.html">← Degree plots</a>
+      <a href="index.html">Home</a> · <a href="distribution.html">Degree distribution</a>
     </nav>
     <header class="top">
-      <h1>Graph view: friend-of-friend (p = 100%)</h1>
+      <h1>Hubs graph (p = 100%)</h1>
       <div class="top-actions">
-        <button type="button" id="graphThemeToggle" aria-pressed="false" aria-label="Switch between light and dark theme">Light mode</button>
+        <button type="button" id="graphThemeToggle" class="btn-theme" aria-pressed="false" aria-label="Switch between light and dark theme">Light mode</button>
       </div>
     </header>
 
     <p class="graph-lead">
-      <strong>p = 100%</strong> friend-of-a-friend (same directed round-robin rule as the main page). Set <strong>N</strong>, <strong>k</strong>, and how many <strong>hub</strong> vertices to ring-highlight (top by final in-degree).
+      <strong>p = 100%</strong> friend-of-a-friend (same directed round-robin rule as the distribution page). Set <strong>N</strong>, <strong>k</strong>, and how many <strong>hub</strong> vertices to ring-highlight (top by final in-degree).
       Each round is a <strong>layer</strong> of <strong>N</strong> new edges (node order) for playback. Layout sorts by final in-degree: the first <strong>min(50, N)</strong> use <strong>40</strong> random candidates each (max min-distance to prior in that prefix); the rest are uniform random.
-      Edges are drawn with <strong>additive</strong> blending so overlaps read as brighter density.
+      <strong>Dark mode:</strong> edges use additive blending (brighter where they overlap). <strong>Light mode:</strong> edges are semi-transparent dark strokes that stack for density.
     </p>
 
     <div class="graph-params" role="group" aria-label="Simulation size">

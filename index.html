@@ -3,100 +3,64 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>friend-number — directed random networks</title>
+  <title>friend-number</title>
   <link rel="stylesheet" href="css/styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <main class="page">
-  <header class="top">
-    <h1>Directed random friendship networks</h1>
-    <div class="top-actions">
-      <button type="button" id="playPauseBtn" disabled title="Pause or resume the animated run" aria-pressed="false">Pause</button>
-      <button type="button" id="stopBtn" disabled title="Cancel animated run or preset cache build">Stop</button>
-      <button type="button" id="themeToggle" aria-pressed="false" aria-label="Switch between light and dark theme">Light mode</button>
-    </div>
-  </header>
+  <main class="page home-page">
+    <header class="top home-top">
+      <h1>friend-number</h1>
+      <button
+        type="button"
+        id="landingThemeToggle"
+        class="btn-theme"
+        aria-pressed="false"
+        aria-label="Switch between light and dark theme"
+      >
+        Light mode
+      </button>
+    </header>
 
-  <p class="sub-nav"><a href="graph.html">Open graph view (2D layout, configurable N / k / hubs)</a></p>
+    <p class="home-lead">Choose what to open:</p>
 
-  <div class="mode-row" role="group" aria-label="Data source">
-    <span class="label">Source</span>
-    <label class="choice"><input type="radio" name="srcMode" id="modeInput" value="input" checked /> Inputs (compute)</label>
-    <label class="choice"><input type="radio" name="srcMode" id="modeSaved" value="saved" /> Saved cache</label>
-  </div>
-
-  <div class="controls" id="panelInput">
-    <div class="field">
-      <label for="inputN">N (nodes)</label>
-      <input id="inputN" type="number" min="2" max="100000" step="1" value="10000" placeholder="10000" inputmode="numeric" />
-    </div>
-    <div class="field">
-      <label for="inputK">k (out-edges each)</label>
-      <input id="inputK" type="number" min="1" max="9999" step="1" value="15" placeholder="15" inputmode="numeric" />
-    </div>
-    <div class="field">
-      <label for="animSec">Animate run (s)</label>
-      <input id="animSec" type="number" min="4" max="600" step="0.5" value="4" placeholder="4" title="Total time spread over k frames; each frame lasts (this ÷ k) seconds (minimum 4 s)." />
-    </div>
-    <button type="button" class="run" id="runBtn">Run simulation</button>
-    <button type="button" id="rebuildCacheBtn" title="Simulate all preset N and k (one pass per N and p up to k≤50)">Build preset cache</button>
-  </div>
-
-  <div class="controls hidden" id="panelSaved">
-    <div class="field">
-      <label for="savedN">N</label>
-      <select id="savedN"></select>
-    </div>
-    <div class="field">
-      <label for="savedK">k</label>
-      <select id="savedK"></select>
-    </div>
-    <button type="button" class="run" id="loadSavedBtn">Load saved plots</button>
-    <button type="button" id="rebuildCacheBtn2">Build preset cache</button>
-  </div>
-
-  <p>
-    <strong>How we compute.</strong> The network is <strong>directed</strong>. In each <strong>round</strong>, every node adds one new outgoing edge, in node order 0 … <strong>N</strong>−1, until each has <strong>k</strong> distinct friends (no duplicate targets, no self-loops). With probability <strong>1 − p</strong> the new friend is a <strong>uniform random</strong> node among everyone except self and people already linked. With probability <strong>p</strong> we try <strong>friend-of-a-friend</strong>:
-    pick a <strong>uniform random</strong> existing outgoing friend <strong>f</strong> of <em>i</em>, then a <strong>uniform random</strong> outgoing friend <strong>g</strong> of <strong>f</strong>. If <strong>g</strong> is <em>i</em>, or <strong>f</strong> has no friends yet, we <strong>retry</strong> that two-step draw (a few tries). If <strong>g</strong> is already a friend of <em>i</em>, we take one <strong>uniform random</strong> new friend instead (same rule as above). If <em>i</em> still has no friends, we can only pick uniformly. Four runs differ only by <strong>p ∈ {0, 25%, 50%, 90%}</strong>.
-  </p>
-  <p>
-    Histograms use in-degree counts. The “sorted” curves are the same distribution as a <strong>stepped</strong> rank plot (only sparse histograms are cached — no per-node list).
-  </p>
-  <p>
-    <strong>Run simulation</strong> advances one growth round at a time on all four <strong>p</strong> models in parallel; total animation time is at least <strong>4 seconds</strong> (set <strong>Animate run (s)</strong>), with each of the <strong>k</strong> frames shown for <strong>(seconds ÷ k)</strong>.
-  </p>
-  <p>
-    <strong>Preset grid</strong> (cached): <strong>N</strong> ∈ {10, 20, 50, …, 20 000}, <strong>k</strong> ∈ {3, 5, 10, 15, 20, 30, 50} with <strong>k &lt; N</strong>.
-    One simulation per (<strong>N</strong>, <strong>p</strong>) runs up to 50 rounds and records every preset <strong>k</strong> along the way. Use <strong>Build preset cache</strong> to fill or refresh storage; while building, if your selected <strong>N</strong> and <strong>k</strong> match a checkpoint, plots update as each <strong>p</strong> finishes that <strong>k</strong>.
-    <strong>Pause</strong> / <strong>Play</strong> freezes or resumes only the <strong>animated</strong> run (timer between rounds). <strong>Stop</strong> cancels; <strong>reloading the page</strong> also stops everything.
-    Use <strong>Plots</strong> below to show every <strong>p</strong> or a single pair (histogram + sorted); all four simulations still run either way.
-  </p>
-  <p id="status"><span class="spinner" aria-hidden="true"></span><span class="status-text">Loading…</span></p>
-
-  <div class="plot-view-row" role="group" aria-label="Which plots to show">
-    <label class="plot-view-label" for="plotViewSelect">Plots</label>
-    <select id="plotViewSelect" title="Show all p values or focus on one pair">
-      <option value="all">All four p (8 panels)</option>
-      <option value="0">p = 0% only (histogram + sorted)</option>
-      <option value="0.25">p = 25% only</option>
-      <option value="0.5">p = 50% only</option>
-      <option value="0.9">p = 90% only</option>
-    </select>
-  </div>
-
-  <div class="charts" id="chartsRoot" data-view="all">
-    <div class="card" data-prob="0"><h2>p = 0% — histogram</h2><div class="chart-wrap"><canvas id="hist0"></canvas></div></div>
-    <div class="card" data-prob="0"><h2>p = 0% — sorted (from histogram)</h2><div class="chart-wrap"><canvas id="sort0"></canvas></div></div>
-    <div class="card" data-prob="0.25"><h2>p = 25% — histogram</h2><div class="chart-wrap"><canvas id="hist25"></canvas></div></div>
-    <div class="card" data-prob="0.25"><h2>p = 25% — sorted</h2><div class="chart-wrap"><canvas id="sort25"></canvas></div></div>
-    <div class="card" data-prob="0.5"><h2>p = 50% — histogram</h2><div class="chart-wrap"><canvas id="hist50"></canvas></div></div>
-    <div class="card" data-prob="0.5"><h2>p = 50% — sorted</h2><div class="chart-wrap"><canvas id="sort50"></canvas></div></div>
-    <div class="card" data-prob="0.9"><h2>p = 90% — histogram</h2><div class="chart-wrap"><canvas id="hist90"></canvas></div></div>
-    <div class="card" data-prob="0.9"><h2>p = 90% — sorted</h2><div class="chart-wrap"><canvas id="sort90"></canvas></div></div>
-  </div>
-
+    <ul class="home-choices">
+      <li>
+        <a class="home-card" href="distribution.html">
+          <span class="home-card-title">Degree distribution</span>
+          <span class="home-card-desc">Histograms and rank curves for four values of p, cache, animation.</span>
+        </a>
+      </li>
+      <li>
+        <a class="home-card" href="hubs.html">
+          <span class="home-card-title">Hubs graph</span>
+          <span class="home-card-desc">2D layout and layered edges (p = 100%); configurable N, k, and hub count.</span>
+        </a>
+      </li>
+    </ul>
   </main>
-  <script src="js/app.js"></script>
+  <script>
+    (function () {
+      const KEY = "network-degree-theme";
+      const btn = document.getElementById("landingThemeToggle");
+      function sync() {
+        const mode = document.documentElement.dataset.theme || "dark";
+        btn.textContent = mode === "dark" ? "Light mode" : "Dark mode";
+        btn.setAttribute("aria-pressed", mode === "light" ? "true" : "false");
+      }
+      try {
+        const s = localStorage.getItem(KEY);
+        if (s === "light" || s === "dark") document.documentElement.dataset.theme = s;
+      } catch (_) {}
+      sync();
+      btn.addEventListener("click", function () {
+        var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem(KEY, next);
+        } catch (_) {}
+        sync();
+      });
+    })();
+  </script>
 </body>
 </html>

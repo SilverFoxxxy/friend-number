@@ -1,8 +1,8 @@
 /**
  * 2D graph view: configurable N, k; p=100% friend-of-friend.
  * Layout: by final in-degree, first spreadCount vertices use max–min spread (40 candidates).
- * Each non–spread-prefix vertex: same 40 random candidates; pick one minimizing sum of Euclidean
- * distance to already-placed outgoing friends. Node disk radii scale with current in-degree (fit).
+ * Each non–spread-prefix vertex: 40 random candidates minimizing sum distance to placed out-friends.
+ * Then force-directed polish: springs on directed edges + repulsion (full if N small, sampled if large).
  */
 const THEME_KEY = "network-degree-theme";
 const GRAPH_PARAMS_KEY = "network-degree-graph-params-v1";
@@ -105,6 +105,107 @@ function sumDistToPlacedFriends(cx, cy, v, finalOut, pos) {
   return s;
 }
 
+function clampLayout(x, lo, hi) {
+  return Math.min(hi, Math.max(lo, x));
+}
+
+function buildDirectedEdgeList(finalOut, N) {
+  const edges = [];
+  for (let i = 0; i < N; i++) {
+    for (const j of finalOut[i]) edges.push([i, j]);
+  }
+  return edges;
+}
+
+/**
+ * Fruchterman–Reingold–style polish: repel all pairs (or Monte Carlo for large N), attract along edges.
+ */
+function relaxLayoutForces(N, pos, edges, lo, hi, span) {
+  const cx = (lo + hi) / 2;
+  const cy = (lo + hi) / 2;
+  const ideal = (span * 0.38) / Math.sqrt(Math.max(N, 2));
+  const repulseK = ideal * ideal;
+  const useFullRepulse = N <= 380;
+  const repSamples = useFullRepulse ? 0 : Math.min(56, Math.max(28, Math.floor(12000 / N)));
+  const iterCount = N <= 200 ? 95 : N <= 600 ? 75 : N <= 1500 ? 58 : 42;
+  const kSpring = 0.072;
+  const kCenter = 0.008;
+
+  let temp = 0.2 * span;
+
+  for (let iter = 0; iter < iterCount; iter++) {
+    const fx = new Float64Array(N);
+    const fy = new Float64Array(N);
+
+    if (useFullRepulse) {
+      for (let i = 0; i < N; i++) {
+        for (let j = i + 1; j < N; j++) {
+          let dx = pos[i].x - pos[j].x;
+          let dy = pos[i].y - pos[j].y;
+          const d2 = dx * dx + dy * dy + 1e-10;
+          const d = Math.sqrt(d2);
+          const f = repulseK / d2;
+          const mx = (dx / d) * f;
+          const my = (dy / d) * f;
+          fx[i] += mx;
+          fy[i] += my;
+          fx[j] -= mx;
+          fy[j] -= my;
+        }
+      }
+    } else {
+      const scale = (N - 1) / repSamples;
+      for (let i = 0; i < N; i++) {
+        for (let s = 0; s < repSamples; s++) {
+          let j = (Math.random() * N) | 0;
+          if (j === i) j = (j + 1) % N;
+          let dx = pos[i].x - pos[j].x;
+          let dy = pos[i].y - pos[j].y;
+          const d2 = dx * dx + dy * dy + 1e-10;
+          const d = Math.sqrt(d2);
+          const f = (repulseK / d2) * scale;
+          const mx = (dx / d) * f;
+          const my = (dy / d) * f;
+          fx[i] += mx;
+          fy[i] += my;
+          fx[j] -= mx;
+          fy[j] -= my;
+        }
+      }
+    }
+
+    for (let e = 0; e < edges.length; e++) {
+      const i = edges[e][0];
+      const j = edges[e][1];
+      let dx = pos[j].x - pos[i].x;
+      let dy = pos[j].y - pos[i].y;
+      const d = Math.sqrt(dx * dx + dy * dy) + 1e-10;
+      const diff = d - ideal;
+      const fs = kSpring * diff;
+      const sx = (dx / d) * fs;
+      const sy = (dy / d) * fs;
+      fx[i] += sx;
+      fy[i] += sy;
+      fx[j] -= sx;
+      fy[j] -= sy;
+    }
+
+    for (let i = 0; i < N; i++) {
+      fx[i] += kCenter * (cx - pos[i].x);
+      fy[i] += kCenter * (cy - pos[i].y);
+    }
+
+    for (let i = 0; i < N; i++) {
+      const mag = Math.hypot(fx[i], fy[i]) + 1e-10;
+      const step = Math.min((temp / mag) * 0.82, span * 0.11);
+      pos[i].x = clampLayout(pos[i].x + fx[i] * step, lo, hi);
+      pos[i].y = clampLayout(pos[i].y + fy[i] * step, lo, hi);
+    }
+
+    temp *= 0.965;
+  }
+}
+
 function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount, finalOut) {
   const pos = new Array(N);
   const lo = LAYOUT_PAD;
@@ -167,6 +268,9 @@ function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount, fi
     }
     pos[v] = { x, y };
   }
+
+  const edgeList = buildDirectedEdgeList(finalOut, N);
+  relaxLayoutForces(N, pos, edgeList, lo, hi, span);
 
   const highDegSet = new Set(order.slice(0, hc));
   return { pos, highDegSet };
@@ -588,7 +692,7 @@ function runNewSimulation() {
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: first ${spreadCount} spread (40 candidates); others: best of 40 points (min sum distance to placed out-friends). Disk radius: linear in in-degree, max 3× min. ${hubHighlight} hub ring. Press Play.`,
+    `Ready in ${dt} ms. Layout: degree-ordered seed (spread + friend pull), then force-directed polish. Disk radius: linear in in-degree, max 3× min. ${hubHighlight} hub ring. Press Play.`,
   );
   drawFrame();
 }

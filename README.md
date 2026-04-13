@@ -22,7 +22,7 @@ python3 -m http.server 8080
 |------|------------|
 | `index.html` | Выбор режима: ссылки на distribution / hubs; общая тема |
 | `distribution.html` | Гистограммы и кривые, Chart.js (`js/app.js`) |
-| `hubs.html` + `css/graph.css` + `js/graph-viz.js` | 2D-хабы: сид + force-directed (пружины по рёбрам, отталкивание); радиус ∝ in-degree; гистограмма |
+| `hubs.html` + `css/graph.css` + `js/graph-viz.js` | 2D-хабы: отрисовка топ-K по финальному in-degree + рёбра с инцидентностью; сид + force-directed; гистограмма по всем N |
 | `css/styles.css` | Темы light/dark (класс **`.btn-theme`**), сетка графиков, формы, домашняя страница |
 | `js/app.js` | Модель, симуляция, Chart.js, `localStorage` |
 

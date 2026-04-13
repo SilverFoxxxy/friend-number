@@ -21,7 +21,7 @@
 
     <p class="graph-lead">
       <strong>p = 100%</strong> friend-of-a-friend (same directed round-robin rule as the distribution page). Set <strong>N</strong>, <strong>k</strong>, and how many <strong>hub</strong> vertices to ring-highlight (top by final in-degree).
-      Each round is a <strong>layer</strong> of <strong>N</strong> new edges (node order) for playback. Layout: degree-ordered seed (first <strong>min(50, N)</strong>: 40 candidates, max min-distance; others: 40 candidates, min sum distance to placed out-friends), then <strong>force-directed</strong> refinement (springs on directed edges, repulsion; full pairwise if <strong>N</strong> is modest, random sampling if large). Vertex <strong>disk radius</strong> scales linearly with <strong>current in-degree</strong> (max <strong>3×</strong> min). Below the graph: live <strong>in-degree histogram</strong>.
+      Each round is a <strong>layer</strong> of <strong>N</strong> new edges (node order) for playback. By default only the <strong>Show top</strong> vertices with highest <strong>final in-degree</strong> are drawn as disks (set to <strong>N</strong> to see everyone). An edge is drawn if <strong>either</strong> end is in that set. Layout uses the full graph, then force-directed polish. Histogram still shows the <strong>full</strong> in-degree distribution. Vertex <strong>radius</strong> scales with current in-degree among visible vertices (max <strong>3×</strong> min).
       <strong>Dark mode:</strong> edges use additive blending (brighter where they overlap). <strong>Light mode:</strong> edges are semi-transparent dark strokes that stack for density.
     </p>
 
@@ -37,6 +37,10 @@
       <div class="field">
         <label for="graphHubs">Hubs (highlight top)</label>
         <input id="graphHubs" type="number" min="1" max="5000" step="1" value="10" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label for="graphShowTop">Show top (in-degree)</label>
+        <input id="graphShowTop" type="number" min="1" max="5000" step="1" value="35" inputmode="numeric" title="Draw only this many vertices with highest final in-degree; edges shown if either end is in this set" />
       </div>
       <button type="button" id="graphApplyParams" class="apply-params">Apply &amp; regenerate</button>
     </div>

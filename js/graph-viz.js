@@ -286,10 +286,23 @@ function buildCumulativeEdges(edgeLayers, upToRoundExclusive) {
   return edges;
 }
 
+/** Vertices with the `showTop` largest final in-degrees (ties: lower index first). */
+function computeVisibleTopByFinalInDegree(finalInDeg, N, showTop) {
+  const t = Math.min(Math.max(1, showTop), N);
+  const order = Array.from({ length: N }, (_, i) => i);
+  order.sort((a, b) => {
+    const d = finalInDeg[b] - finalInDeg[a];
+    if (d !== 0) return d;
+    return a - b;
+  });
+  return new Set(order.slice(0, t));
+}
+
 const state = {
   edgeLayers: null,
   inDegSnapshots: null,
   highDegSet: null,
+  visibleSet: null,
   pos: null,
   currentRound: 0,
   playing: false,
@@ -298,6 +311,7 @@ const state = {
   vizN: 0,
   vizK: 0,
   hubCount: 0,
+  showTop: 0,
   spreadCount: 0,
 };
 
@@ -494,6 +508,7 @@ function readGraphParamsFromInputs() {
   const n = parseInt(document.getElementById("graphN").value, 10);
   const k = parseInt(document.getElementById("graphK").value, 10);
   const hubs = parseInt(document.getElementById("graphHubs").value, 10);
+  const showTop = parseInt(document.getElementById("graphShowTop").value, 10);
   if (!Number.isFinite(n) || n < MIN_N || n > MAX_N) {
     return { err: `N must be an integer from ${MIN_N} to ${MAX_N}.` };
   }
@@ -512,7 +527,13 @@ function readGraphParamsFromInputs() {
   if (hubs > n) {
     return { err: "Hubs cannot exceed N." };
   }
-  return { n, k, hubs };
+  if (!Number.isFinite(showTop) || showTop < 1) {
+    return { err: "Show top must be at least 1." };
+  }
+  if (showTop > n) {
+    return { err: "Show top cannot exceed N." };
+  }
+  return { n, k, hubs, showTop };
 }
 
 function saveGraphParams() {
@@ -521,7 +542,7 @@ function saveGraphParams() {
     if (p.err) return;
     localStorage.setItem(
       GRAPH_PARAMS_KEY,
-      JSON.stringify({ n: p.n, k: p.k, hubs: p.hubs }),
+      JSON.stringify({ n: p.n, k: p.k, hubs: p.hubs, showTop: p.showTop }),
     );
   } catch (_) {}
 }
@@ -534,13 +555,15 @@ function restoreGraphParamsToInputs() {
     if (o.n != null) document.getElementById("graphN").value = String(o.n);
     if (o.k != null) document.getElementById("graphK").value = String(o.k);
     if (o.hubs != null) document.getElementById("graphHubs").value = String(o.hubs);
+    if (o.showTop != null) document.getElementById("graphShowTop").value = String(o.showTop);
   } catch (_) {}
 }
 
 function drawFrame() {
-  if (!state.edgeLayers || !state.pos) return;
+  if (!state.edgeLayers || !state.pos || !state.visibleSet) return;
 
   const N = state.vizN;
+  const vis = state.visibleSet;
   const pal = palette();
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, cssW, cssH);
@@ -566,8 +589,11 @@ function drawFrame() {
     ctx.globalCompositeOperation = "lighter";
     ctx.strokeStyle = pal.edgeAdd;
   }
+  let drawnEdgeCount = 0;
   for (let e = 0; e < edges.length; e++) {
     const [a, b] = edges[e];
+    if (!vis.has(a) && !vis.has(b)) continue;
+    drawnEdgeCount++;
     const pa = worldToScreen(state.pos[a].x, state.pos[a].y, margin, innerW, innerH);
     const pb = worldToScreen(state.pos[b].x, state.pos[b].y, margin, innerW, innerH);
     ctx.beginPath();
@@ -577,10 +603,16 @@ function drawFrame() {
   }
   ctx.restore();
 
-  const maxDcur = Math.max(1, maxDegInSnapshot(inDegNow));
-  const { rMin, rMax } = nodeRadiusRangeForFit(innerW, innerH, N);
+  let maxDvis = 1;
+  for (let i = 0; i < N; i++) {
+    if (vis.has(i) && inDegNow[i] > maxDvis) maxDvis = inDegNow[i];
+  }
+  const maxDcur = Math.max(1, maxDvis);
+  const { rMin, rMax } = nodeRadiusRangeForFit(innerW, innerH, Math.max(state.showTop, 8));
 
-  const drawOrder = Array.from({ length: N }, (_, i) => i).sort((a, b) => inDegNow[a] - inDegNow[b]);
+  const drawOrder = Array.from({ length: N }, (_, i) => i)
+    .filter((i) => vis.has(i))
+    .sort((a, b) => inDegNow[a] - inDegNow[b]);
 
   for (const k of drawOrder) {
     const d = inDegNow[k];
@@ -603,7 +635,7 @@ function drawFrame() {
   ctx.fillStyle = pal.text;
   ctx.font = "12px system-ui, sans-serif";
   ctx.fillText(
-    `Round ${state.currentRound} / ${state.vizK} · N=${N} · ${edges.length.toLocaleString()} edges · max in-degree (so far) ${maxDegInSnapshot(inDegNow)}`,
+    `Round ${state.currentRound} / ${state.vizK} · N=${N} · top ${state.showTop} vertices (final in-degree) · ${drawnEdgeCount.toLocaleString()} edges drawn · max in-degree ${maxDegInSnapshot(inDegNow)}`,
     margin,
     cssH - 6,
   );
@@ -655,7 +687,7 @@ function tick() {
     syncPlayLabel();
     const N = state.vizN;
     setStatus(
-      `Complete: N=${N}, ${K} layers, ${N * K} directed edges. Ring: top ${state.hubCount} by final in-degree.`,
+      `Complete: N=${N}, ${K} layers, ${N * K} directed edges. Drawn: top ${state.showTop} vertices + incident edges. Ring: top ${state.hubCount} by final in-degree.`,
     );
   } else {
     scheduleNextFrame();
@@ -668,7 +700,7 @@ function runNewSimulation() {
     setStatus(params.err);
     return;
   }
-  const { n: N, k: K, hubs: hubHighlight } = params;
+  const { n: N, k: K, hubs: hubHighlight, showTop } = params;
 
   stopPlayback();
   setStatus("Simulating…");
@@ -676,25 +708,28 @@ function runNewSimulation() {
   const { inDeg, out: finalOut, edgeLayers, inDegSnapshots } = runRecordedSimulation(N, K, VIZ_FOF);
   const spreadCount = Math.min(LAYOUT_SPREAD_MAX, N);
   const { pos, highDegSet } = computeLayoutFromDegrees(N, inDeg, spreadCount, hubHighlight, finalOut);
+  const visibleSet = computeVisibleTopByFinalInDegree(inDeg, N, showTop);
   let mx = 1;
   for (let i = 0; i < N; i++) if (inDeg[i] > mx) mx = inDeg[i];
 
   state.edgeLayers = edgeLayers;
   state.inDegSnapshots = inDegSnapshots;
   state.highDegSet = highDegSet;
+  state.visibleSet = visibleSet;
   state.pos = pos;
   state.maxInAtEnd = mx;
   state.currentRound = 0;
   state.vizN = N;
   state.vizK = K;
   state.hubCount = hubHighlight;
+  state.showTop = showTop;
   state.spreadCount = spreadCount;
 
   saveGraphParams();
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: degree-ordered seed (spread + friend pull), then force-directed polish. Disk radius: linear in in-degree, max 3× min. ${hubHighlight} hub ring. Press Play.`,
+    `Ready in ${dt} ms. Only the top ${showTop} vertices by final in-degree are drawn as disks; edges touch at least one of them. ${hubHighlight} hub ring among those. Press Play.`,
   );
   drawFrame();
 }

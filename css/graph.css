@@ -10,6 +10,57 @@
   font-size: 0.95rem;
 }
 
+.graph-params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  width: 100%;
+  max-width: 52rem;
+  margin: 0 auto 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.graph-params .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.graph-params .field label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.graph-params .field input[type="number"] {
+  width: 6rem;
+  font: inherit;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+}
+
+.graph-params .apply-params {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.45rem 0.95rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.graph-params .apply-params:hover {
+  filter: brightness(1.08);
+}
+
 .graph-controls {
   display: flex;
   flex-wrap: wrap;
@@ -122,6 +173,20 @@
 }
 
 @media (max-width: 640px) {
+  .graph-params {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .graph-params .field input[type="number"] {
+    width: 100%;
+    max-width: none;
+  }
+
+  .graph-params .apply-params {
+    width: 100%;
+  }
+
   .graph-controls {
     flex-direction: column;
     align-items: stretch;

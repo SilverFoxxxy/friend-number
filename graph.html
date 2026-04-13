@@ -20,13 +20,26 @@
     </header>
 
     <p class="graph-lead">
-      <strong>N = 150</strong> nodes, <strong>k = 15</strong> outgoing friends each, <strong>p = 100%</strong> (always try friend-of-a-friend when possible).
-      The simulation matches the main page’s directed round-robin rule. Each of the <strong>k</strong> rounds is stored as a <strong>layer</strong> (the <strong>N</strong> new edges added that round, in node order) for the animation.
-      <strong>Layout</strong> uses final <strong>in-degree</strong>: vertices are placed from <strong>highest in-degree to lowest</strong>.
-      The <strong>first 50</strong> in that order each sample <strong>40</strong> random points in the square and take the one <strong>farthest</strong> (largest minimum distance) from the already placed among those 50; the <strong>other 100</strong> are uniform random.
-      Only the <strong>top 10</strong> by final in-degree are drawn with the bright hub ring.
-      Press <strong>Play</strong> to reveal layers and watch high–in-degree nodes grow.
+      <strong>p = 100%</strong> friend-of-a-friend (same directed round-robin rule as the main page). Set <strong>N</strong>, <strong>k</strong>, and how many <strong>hub</strong> vertices to ring-highlight (top by final in-degree).
+      Each round is a <strong>layer</strong> of <strong>N</strong> new edges (node order) for playback. Layout sorts by final in-degree: the first <strong>min(50, N)</strong> use <strong>40</strong> random candidates each (max min-distance to prior in that prefix); the rest are uniform random.
+      Edges are drawn with <strong>additive</strong> blending so overlaps read as brighter density.
     </p>
+
+    <div class="graph-params" role="group" aria-label="Simulation size">
+      <div class="field">
+        <label for="graphN">N (nodes)</label>
+        <input id="graphN" type="number" min="10" max="5000" step="1" value="150" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label for="graphK">k (rounds)</label>
+        <input id="graphK" type="number" min="1" max="200" step="1" value="15" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label for="graphHubs">Hubs (highlight top)</label>
+        <input id="graphHubs" type="number" min="1" max="5000" step="1" value="10" inputmode="numeric" />
+      </div>
+      <button type="button" id="graphApplyParams" class="apply-params">Apply &amp; regenerate</button>
+    </div>
 
     <div class="graph-controls" role="group" aria-label="Animation controls">
       <button type="button" id="graphPlayPause" aria-pressed="false">Play</button>

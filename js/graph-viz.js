@@ -1,21 +1,19 @@
 /**
- * 2D graph view: N=150, k=15, p=100% friend-of-friend.
- * Edges are recorded per round (layer): layer r lists the N new directed edges added in that round.
- * Layout uses final in-degree: place vertices high → low; first LAYOUT_SPREAD_COUNT use
- * 40 random candidates each and pick the one farthest (max min-distance) from already placed among
- * that prefix; remaining vertices uniform random. Only HUB_HIGHLIGHT_COUNT top in-degree nodes
- * get the bright “hub” ring when drawing.
+ * 2D graph view: configurable N, k; p=100% friend-of-friend.
+ * Edge layers per round; layout by final in-degree (spread prefix + uniform rest).
+ * Edges drawn with additive blending so overlaps accumulate visually.
  */
 const THEME_KEY = "network-degree-theme";
-const VIZ_N = 150;
-const VIZ_K = 15;
+const GRAPH_PARAMS_KEY = "network-degree-graph-params-v1";
+
 const VIZ_FOF = 1;
 const FOF_RETRIES = 12;
-/** How many highest–in-degree vertices use the max–min spread placement rule. */
-const LAYOUT_SPREAD_COUNT = 50;
-const HUB_HIGHLIGHT_COUNT = 10;
+const LAYOUT_SPREAD_MAX = 50;
 const LAYOUT_CANDIDATES = 40;
 const LAYOUT_PAD = 0.06;
+const MIN_N = 10;
+const MAX_N = 5000;
+const MAX_K_CAP = 200;
 
 function pickRandomFromSet(s) {
   const n = s.size;
@@ -66,7 +64,6 @@ function addOneFriendDirected(i, chosen, out, inDeg, N, fofProb) {
 function runRecordedSimulation(N, k, fofProb) {
   const inDeg = new Uint32Array(N);
   const out = Array.from({ length: N }, () => new Set());
-  /** Layer r: for each source i, target j of the edge added in round r (after this round, out-degree = r + 1). */
   const edgeLayers = [];
   const inDegSnapshots = [];
 
@@ -98,12 +95,7 @@ function minDist2ToPoints(x, y, points) {
   return m;
 }
 
-/**
- * Order by final in-degree (desc). First min(LAYOUT_SPREAD_COUNT, N): each step sample LAYOUT_CANDIDATES
- * uniform points and keep the one with largest min-distance to already placed in that prefix.
- * Rest: uniform random. Returns positions and the top HUB_HIGHLIGHT_COUNT ids for hub styling.
- */
-function computeLayoutFromDegrees(N, finalInDeg) {
+function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount) {
   const pos = new Array(N);
   const lo = LAYOUT_PAD;
   const hi = 1 - LAYOUT_PAD;
@@ -116,15 +108,15 @@ function computeLayoutFromDegrees(N, finalInDeg) {
     return a - b;
   });
 
-  const spreadCount = Math.min(LAYOUT_SPREAD_COUNT, N);
-  const highlightCount = Math.min(HUB_HIGHLIGHT_COUNT, N);
+  const sc = Math.min(spreadCount, N);
+  const hc = Math.min(highlightCount, N);
   const placedAmongTop = [];
 
   for (let rank = 0; rank < N; rank++) {
     const v = order[rank];
     let x;
     let y;
-    if (rank < spreadCount) {
+    if (rank < sc) {
       if (placedAmongTop.length === 0) {
         x = lo + Math.random() * span;
         y = lo + Math.random() * span;
@@ -153,7 +145,7 @@ function computeLayoutFromDegrees(N, finalInDeg) {
     pos[v] = { x, y };
   }
 
-  const highDegSet = new Set(order.slice(0, highlightCount));
+  const highDegSet = new Set(order.slice(0, hc));
   return { pos, highDegSet };
 }
 
@@ -176,6 +168,10 @@ const state = {
   playing: false,
   timer: null,
   maxInAtEnd: 1,
+  vizN: 0,
+  vizK: 0,
+  hubCount: 0,
+  spreadCount: 0,
 };
 
 const canvas = document.getElementById("graphCanvas");
@@ -200,7 +196,7 @@ function palette() {
   if (light) {
     return {
       bg: "#eef1f6",
-      edge: "rgba(29, 111, 184, 0.14)",
+      edgeAdd: "rgba(25, 85, 170, 0.1)",
       node: "rgba(90, 101, 112, 0.55)",
       hub: "rgba(29, 111, 184, 0.92)",
       hubRing: "rgba(29, 111, 184, 0.35)",
@@ -209,7 +205,7 @@ function palette() {
   }
   return {
     bg: "#0f1419",
-    edge: "rgba(91, 155, 213, 0.12)",
+    edgeAdd: "rgba(130, 195, 255, 0.085)",
     node: "rgba(139, 156, 179, 0.45)",
     hub: "rgba(180, 214, 120, 0.95)",
     hubRing: "rgba(180, 214, 120, 0.28)",
@@ -236,9 +232,57 @@ function worldToScreen(px, py, margin, innerW, innerH) {
   return { x: margin + px * innerW, y: margin + py * innerH };
 }
 
+function readGraphParamsFromInputs() {
+  const n = parseInt(document.getElementById("graphN").value, 10);
+  const k = parseInt(document.getElementById("graphK").value, 10);
+  const hubs = parseInt(document.getElementById("graphHubs").value, 10);
+  if (!Number.isFinite(n) || n < MIN_N || n > MAX_N) {
+    return { err: `N must be an integer from ${MIN_N} to ${MAX_N}.` };
+  }
+  if (!Number.isFinite(k) || k < 1) {
+    return { err: "k must be a positive integer." };
+  }
+  if (k >= n) {
+    return { err: "Need k < N (each node needs distinct targets)." };
+  }
+  if (k > MAX_K_CAP) {
+    return { err: `k must be at most ${MAX_K_CAP} on this page (performance).` };
+  }
+  if (!Number.isFinite(hubs) || hubs < 1) {
+    return { err: "Hubs must be at least 1." };
+  }
+  if (hubs > n) {
+    return { err: "Hubs cannot exceed N." };
+  }
+  return { n, k, hubs };
+}
+
+function saveGraphParams() {
+  try {
+    const p = readGraphParamsFromInputs();
+    if (p.err) return;
+    localStorage.setItem(
+      GRAPH_PARAMS_KEY,
+      JSON.stringify({ n: p.n, k: p.k, hubs: p.hubs }),
+    );
+  } catch (_) {}
+}
+
+function restoreGraphParamsToInputs() {
+  try {
+    const raw = localStorage.getItem(GRAPH_PARAMS_KEY);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (o.n != null) document.getElementById("graphN").value = String(o.n);
+    if (o.k != null) document.getElementById("graphK").value = String(o.k);
+    if (o.hubs != null) document.getElementById("graphHubs").value = String(o.hubs);
+  } catch (_) {}
+}
+
 function drawFrame() {
   if (!state.edgeLayers || !state.pos) return;
 
+  const N = state.vizN;
   const pal = palette();
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, cssW, cssH);
@@ -250,26 +294,30 @@ function drawFrame() {
   const edges = buildCumulativeEdges(state.edgeLayers, state.currentRound);
   const inDegNow =
     state.currentRound === 0
-      ? new Uint32Array(VIZ_N)
+      ? new Uint32Array(N)
       : state.inDegSnapshots[Math.min(state.currentRound - 1, state.inDegSnapshots.length - 1)];
 
-  ctx.strokeStyle = pal.edge;
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineWidth = Math.max(0.75, 1.1);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = pal.edgeAdd;
   for (let e = 0; e < edges.length; e++) {
     const [a, b] = edges[e];
     const pa = worldToScreen(state.pos[a].x, state.pos[a].y, margin, innerW, innerH);
     const pb = worldToScreen(state.pos[b].x, state.pos[b].y, margin, innerW, innerH);
+    ctx.beginPath();
     ctx.moveTo(pa.x, pa.y);
     ctx.lineTo(pb.x, pb.y);
+    ctx.stroke();
   }
-  ctx.stroke();
+  ctx.restore();
 
   const maxDeg = state.maxInAtEnd;
   const rBase = 1.1;
-  const rScale = 3.2;
+  const rScale = N > 400 ? 2.4 : 3.2;
 
-  const drawOrder = Array.from({ length: VIZ_N }, (_, i) => i).sort((a, b) => inDegNow[a] - inDegNow[b]);
+  const drawOrder = Array.from({ length: N }, (_, i) => i).sort((a, b) => inDegNow[a] - inDegNow[b]);
 
   for (const k of drawOrder) {
     const d = inDegNow[k];
@@ -291,7 +339,7 @@ function drawFrame() {
   ctx.fillStyle = pal.text;
   ctx.font = "12px system-ui, sans-serif";
   ctx.fillText(
-    `Round ${state.currentRound} / ${VIZ_K} · ${edges.length.toLocaleString()} edges · max in-degree (so far) ${maxDegInSnapshot(inDegNow)}`,
+    `Round ${state.currentRound} / ${state.vizK} · N=${N} · ${edges.length.toLocaleString()} edges · max in-degree (so far) ${maxDegInSnapshot(inDegNow)}`,
     margin,
     cssH - 6,
   );
@@ -330,16 +378,18 @@ function scheduleNextFrame() {
 function tick() {
   state.timer = null;
   if (!state.playing || !state.edgeLayers) return;
-  if (state.currentRound < VIZ_K) {
+  const K = state.vizK;
+  if (state.currentRound < K) {
     state.currentRound++;
     drawFrame();
-    setStatus(`Showing round ${state.currentRound} of ${VIZ_K} (p = 100% friend-of-friend).`);
+    setStatus(`Showing round ${state.currentRound} of ${K} (p = 100% friend-of-friend).`);
   }
-  if (state.currentRound >= VIZ_K) {
+  if (state.currentRound >= K) {
     stopPlayback();
     syncPlayLabel();
+    const N = state.vizN;
     setStatus(
-      `Complete: ${VIZ_N} nodes, ${VIZ_K} layers, ${VIZ_N * VIZ_K} directed edges. Ring: top ${HUB_HIGHLIGHT_COUNT} by final in-degree (hubs).`,
+      `Complete: N=${N}, ${K} layers, ${N * K} directed edges. Ring: top ${state.hubCount} by final in-degree.`,
     );
   } else {
     scheduleNextFrame();
@@ -347,13 +397,21 @@ function tick() {
 }
 
 function runNewSimulation() {
+  const params = readGraphParamsFromInputs();
+  if (params.err) {
+    setStatus(params.err);
+    return;
+  }
+  const { n: N, k: K, hubs: hubHighlight } = params;
+
   stopPlayback();
   setStatus("Simulating…");
   const t0 = performance.now();
-  const { inDeg, edgeLayers, inDegSnapshots } = runRecordedSimulation(VIZ_N, VIZ_K, VIZ_FOF);
-  const { pos, highDegSet } = computeLayoutFromDegrees(VIZ_N, inDeg);
+  const { inDeg, edgeLayers, inDegSnapshots } = runRecordedSimulation(N, K, VIZ_FOF);
+  const spreadCount = Math.min(LAYOUT_SPREAD_MAX, N);
+  const { pos, highDegSet } = computeLayoutFromDegrees(N, inDeg, spreadCount, hubHighlight);
   let mx = 1;
-  for (let i = 0; i < VIZ_N; i++) if (inDeg[i] > mx) mx = inDeg[i];
+  for (let i = 0; i < N; i++) if (inDeg[i] > mx) mx = inDeg[i];
 
   state.edgeLayers = edgeLayers;
   state.inDegSnapshots = inDegSnapshots;
@@ -361,10 +419,16 @@ function runNewSimulation() {
   state.pos = pos;
   state.maxInAtEnd = mx;
   state.currentRound = 0;
+  state.vizN = N;
+  state.vizK = K;
+  state.hubCount = hubHighlight;
+  state.spreadCount = spreadCount;
+
+  saveGraphParams();
 
   const dt = (performance.now() - t0).toFixed(0);
   setStatus(
-    `Ready in ${dt} ms. Layout: by final in-degree, first ${Math.min(LAYOUT_SPREAD_COUNT, VIZ_N)} spread via ${LAYOUT_CANDIDATES} candidates; hubs highlighted: top ${HUB_HIGHLIGHT_COUNT}. Press Play.`,
+    `Ready in ${dt} ms. Layout: first ${spreadCount} by in-degree (40-candidate spread); ${hubHighlight} hub ring. Edges use additive blend. Press Play.`,
   );
   drawFrame();
 }
@@ -393,6 +457,10 @@ document.getElementById("graphThemeToggle").addEventListener("click", () => {
   drawFrame();
 });
 
+document.getElementById("graphApplyParams").addEventListener("click", () => {
+  runNewSimulation();
+});
+
 playBtn.addEventListener("click", () => {
   if (!state.edgeLayers) return;
   if (state.playing) {
@@ -400,7 +468,8 @@ playBtn.addEventListener("click", () => {
     syncPlayLabel();
     return;
   }
-  if (state.currentRound >= VIZ_K) {
+  const K = state.vizK;
+  if (state.currentRound >= K) {
     state.currentRound = 0;
     drawFrame();
   }
@@ -418,10 +487,11 @@ stepBtn.addEventListener("click", () => {
   if (!state.edgeLayers) return;
   stopPlayback();
   syncPlayLabel();
-  if (state.currentRound < VIZ_K) {
+  const K = state.vizK;
+  if (state.currentRound < K) {
     state.currentRound++;
     drawFrame();
-    setStatus(`Round ${state.currentRound} / ${VIZ_K}.`);
+    setStatus(`Round ${state.currentRound} / ${K}.`);
   }
 });
 
@@ -429,9 +499,9 @@ jumpBtn.addEventListener("click", () => {
   if (!state.edgeLayers) return;
   stopPlayback();
   syncPlayLabel();
-  state.currentRound = VIZ_K;
+  state.currentRound = state.vizK;
   drawFrame();
-  setStatus(`Complete: all ${VIZ_K} rounds shown.`);
+  setStatus(`Complete: all ${state.vizK} rounds shown.`);
 });
 
 window.addEventListener("resize", () => {
@@ -443,6 +513,7 @@ if (typeof ResizeObserver !== "undefined" && canvas.parentElement) {
 }
 
 initTheme();
+restoreGraphParamsToInputs();
 resizeCanvas();
 runNewSimulation();
 requestAnimationFrame(() => {

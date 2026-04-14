@@ -44,6 +44,69 @@ body {
   max-width: 72rem;
   margin: 0 auto;
 }
+/* —— Distribution page: narrow header, controls above charts —— */
+.page--distribution .top.top--dist {
+  max-width: 52rem;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.page--distribution .top--dist h1 {
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 100%;
+  line-height: 1.28;
+  font-size: clamp(1.05rem, 2.2vw, 1.35rem);
+}
+.page--distribution .top--dist .top-actions {
+  flex-shrink: 0;
+}
+.page--distribution .sub-nav {
+  max-width: 52rem;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+}
+.dist-controls-stack {
+  width: 100%;
+  margin-bottom: 1.25rem;
+}
+.dist-play-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  width: 100%;
+  max-width: 52rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.page--distribution .mode-row {
+  max-width: 52rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.page--distribution #panelInput.controls,
+.page--distribution #panelSaved.controls {
+  max-width: 52rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.page--distribution .dist-prose p {
+  color: var(--muted);
+  margin: 0 auto 1rem;
+  max-width: 52rem;
+  width: 100%;
+}
+.page--distribution .dist-prose {
+  margin-top: 1.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  width: 100%;
+}
 .top {
   display: flex;
   flex-wrap: wrap;
@@ -310,6 +373,17 @@ button:disabled {
     align-items: center;
     text-align: center;
   }
+  .page--distribution .top.top--dist {
+    align-items: stretch;
+    text-align: left;
+  }
+  .page--distribution .top--dist h1 {
+    text-align: left;
+    width: 100%;
+  }
+  .page--distribution .top--dist .top-actions {
+    align-self: flex-end;
+  }
   .top-actions {
     justify-content: center;
   }
@@ -361,6 +435,15 @@ button:disabled {
   #playPauseBtn,
   #stopBtn,
   .top-actions .btn-theme {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .dist-play-row {
+    width: 100%;
+    max-width: none;
+  }
+  .dist-play-row #playPauseBtn,
+  .dist-play-row #stopBtn {
     flex: 1 1 auto;
     min-width: 0;
   }

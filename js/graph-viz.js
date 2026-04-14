@@ -1,19 +1,24 @@
 /**
  * 2D graph view: configurable N, k; p=100% friend-of-friend.
- * Layout: by final in-degree, first spreadCount vertices use max–min spread (40 candidates).
- * Each non–spread-prefix vertex: 40 random candidates minimizing sum distance to placed out-friends.
- * Then force-directed polish: springs on directed edges + repulsion (full if N small, sampled if large).
+ * Visible set = hubs (green) + medium tier (blue, next nHigh ranks after hubs) + low tier (purple, random from all remaining).
+ * Layout on induced subgraph only; edges drawn only when both ends are visible.
  */
 const THEME_KEY = "network-degree-theme";
-const GRAPH_PARAMS_KEY = "network-degree-graph-params-v1";
+const GRAPH_PARAMS_KEY = "network-degree-graph-params-v2";
 
 const VIZ_FOF = 1;
 const FOF_RETRIES = 12;
 const LAYOUT_SPREAD_MAX = 50;
 const LAYOUT_CANDIDATES = 40;
 const LAYOUT_PAD = 0.06;
+/** Inscribed disk in [LAYOUT_PAD, 1−LAYOUT_PAD]²; layout + screen map use this only (no corner clutter). */
+const LAYOUT_DISK_R = 0.5 - LAYOUT_PAD;
+const LAYOUT_DISK_CX = 0.5;
+const LAYOUT_DISK_CY = 0.5;
+/** Screen: radius as fraction of min(innerW, innerH)/2 (inset from canvas edge). */
+const VIEW_DISK_INSET = 0.035;
 const MIN_N = 10;
-const MAX_N = 5000;
+const MAX_N = 100000;
 const MAX_K_CAP = 200;
 
 function pickRandomFromSet(s) {
@@ -105,8 +110,20 @@ function sumDistToPlacedFriends(cx, cy, v, finalOut, pos) {
   return s;
 }
 
-function clampLayout(x, lo, hi) {
-  return Math.min(hi, Math.max(lo, x));
+function clampPosToDisk(px, py, cx, cy, R) {
+  const dx = px - cx;
+  const dy = py - cy;
+  const d2 = dx * dx + dy * dy;
+  const R2 = R * R;
+  if (d2 <= R2) return { x: px, y: py };
+  const d = Math.sqrt(d2);
+  return { x: cx + (dx / d) * R, y: cy + (dy / d) * R };
+}
+
+function randomInLayoutDisk() {
+  const t = 2 * Math.PI * Math.random();
+  const r = Math.sqrt(Math.random()) * LAYOUT_DISK_R;
+  return { x: LAYOUT_DISK_CX + r * Math.cos(t), y: LAYOUT_DISK_CY + r * Math.sin(t) };
 }
 
 function buildDirectedEdgeList(finalOut, N) {
@@ -119,10 +136,12 @@ function buildDirectedEdgeList(finalOut, N) {
 
 /**
  * Fruchterman–Reingold–style polish: repel all pairs (or Monte Carlo for large N), attract along edges.
+ * Positions stay inside the layout disk (see LAYOUT_DISK_*).
  */
-function relaxLayoutForces(N, pos, edges, lo, hi, span) {
-  const cx = (lo + hi) / 2;
-  const cy = (lo + hi) / 2;
+function relaxLayoutForces(N, pos, edges, span) {
+  const cx = LAYOUT_DISK_CX;
+  const cy = LAYOUT_DISK_CY;
+  const diskR = LAYOUT_DISK_R;
   const ideal = (span * 0.38) / Math.sqrt(Math.max(N, 2));
   const repulseK = ideal * ideal;
   const useFullRepulse = N <= 380;
@@ -198,8 +217,9 @@ function relaxLayoutForces(N, pos, edges, lo, hi, span) {
     for (let i = 0; i < N; i++) {
       const mag = Math.hypot(fx[i], fy[i]) + 1e-10;
       const step = Math.min((temp / mag) * 0.82, span * 0.11);
-      pos[i].x = clampLayout(pos[i].x + fx[i] * step, lo, hi);
-      pos[i].y = clampLayout(pos[i].y + fy[i] * step, lo, hi);
+      const q = clampPosToDisk(pos[i].x + fx[i] * step, pos[i].y + fy[i] * step, cx, cy, diskR);
+      pos[i].x = q.x;
+      pos[i].y = q.y;
     }
 
     temp *= 0.965;
@@ -229,20 +249,20 @@ function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount, fi
     let y;
     if (rank < sc) {
       if (placedAmongTop.length === 0) {
-        x = lo + Math.random() * span;
-        y = lo + Math.random() * span;
+        const p0 = randomInLayoutDisk();
+        x = p0.x;
+        y = p0.y;
       } else {
-        let bestX = lo;
-        let bestY = lo;
+        let bestX = LAYOUT_DISK_CX;
+        let bestY = LAYOUT_DISK_CY;
         let bestMinD2 = -1;
         for (let c = 0; c < LAYOUT_CANDIDATES; c++) {
-          const cx = lo + Math.random() * span;
-          const cy = lo + Math.random() * span;
-          const m2 = minDist2ToPoints(cx, cy, placedAmongTop);
+          const p = randomInLayoutDisk();
+          const m2 = minDist2ToPoints(p.x, p.y, placedAmongTop);
           if (m2 > bestMinD2) {
             bestMinD2 = m2;
-            bestX = cx;
-            bestY = cy;
+            bestX = p.x;
+            bestY = p.y;
           }
         }
         x = bestX;
@@ -250,17 +270,16 @@ function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount, fi
       }
       placedAmongTop.push({ x, y });
     } else {
-      let bestX = lo;
-      let bestY = lo;
+      let bestX = LAYOUT_DISK_CX;
+      let bestY = LAYOUT_DISK_CY;
       let bestSum = Infinity;
       for (let c = 0; c < LAYOUT_CANDIDATES; c++) {
-        const cx = lo + Math.random() * span;
-        const cy = lo + Math.random() * span;
-        const sum = sumDistToPlacedFriends(cx, cy, v, finalOut, pos);
+        const p = randomInLayoutDisk();
+        const sum = sumDistToPlacedFriends(p.x, p.y, v, finalOut, pos);
         if (sum < bestSum) {
           bestSum = sum;
-          bestX = cx;
-          bestY = cy;
+          bestX = p.x;
+          bestY = p.y;
         }
       }
       x = bestX;
@@ -270,7 +289,7 @@ function computeLayoutFromDegrees(N, finalInDeg, spreadCount, highlightCount, fi
   }
 
   const edgeList = buildDirectedEdgeList(finalOut, N);
-  relaxLayoutForces(N, pos, edgeList, lo, hi, span);
+  relaxLayoutForces(N, pos, edgeList, span);
 
   const highDegSet = new Set(order.slice(0, hc));
   return { pos, highDegSet };
@@ -286,23 +305,91 @@ function buildCumulativeEdges(edgeLayers, upToRoundExclusive) {
   return edges;
 }
 
-/** Vertices with the `showTop` largest final in-degrees (ties: lower index first). */
-function computeVisibleTopByFinalInDegree(finalInDeg, N, showTop) {
-  const t = Math.min(Math.max(1, showTop), N);
-  const order = Array.from({ length: N }, (_, i) => i);
-  order.sort((a, b) => {
+const ROLE_HUB = 0;
+const ROLE_HIGH = 1;
+const ROLE_LOW = 2;
+
+/**
+ * Hubs = top nHub by final in-degree. Medium tier (blue) = next nHigh vertices in that descending order (disjoint).
+ * Low tier (purple) = random sample (without replacement) of size nLow from all vertices not in hub or medium.
+ * topList order: hubs, then medium in rank order, then low sorted by vertex id.
+ */
+function buildMixedTopList(finalInDeg, N, nHub, nHigh, nLow) {
+  const orderDesc = Array.from({ length: N }, (_, i) => i);
+  orderDesc.sort((a, b) => {
     const d = finalInDeg[b] - finalInDeg[a];
     if (d !== 0) return d;
     return a - b;
   });
-  return new Set(order.slice(0, t));
+
+  const hubG = new Set();
+  const nh = Math.min(Math.max(0, nHub), N);
+  for (let i = 0; i < nh; i++) hubG.add(orderDesc[i]);
+
+  const highG = new Set();
+  const startHigh = nh;
+  const endHigh = Math.min(nh + Math.max(0, nHigh), N);
+  for (let i = startHigh; i < endHigh; i++) highG.add(orderDesc[i]);
+  const wantHigh = endHigh - startHigh;
+
+  const pool = [];
+  for (let g = 0; g < N; g++) {
+    if (!hubG.has(g) && !highG.has(g)) pool.push(g);
+  }
+  const wantLow = Math.min(Math.max(0, nLow), pool.length);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    const t = pool[i];
+    pool[i] = pool[j];
+    pool[j] = t;
+  }
+  const lowG = new Set(pool.slice(0, wantLow));
+
+  const topList = [];
+  for (let i = 0; i < nh; i++) topList.push(orderDesc[i]);
+  for (let i = startHigh; i < endHigh; i++) topList.push(orderDesc[i]);
+  const lowArr = Array.from(lowG);
+  lowArr.sort((a, b) => a - b);
+  for (let i = 0; i < lowArr.length; i++) topList.push(lowArr[i]);
+
+  return {
+    visibleSet: new Set(topList),
+    topList,
+    hubG,
+    highG,
+    lowG,
+    actualHigh: wantHigh,
+    actualLow: wantLow,
+  };
+}
+
+function buildGlobalToLocal(topList, N) {
+  const m = new Int32Array(N);
+  m.fill(-1);
+  for (let i = 0; i < topList.length; i++) m[topList[i]] = i;
+  return m;
+}
+
+function buildInducedLocalOut(topList, globalToLocal, finalOut) {
+  const K = topList.length;
+  const localOut = Array.from({ length: K }, () => new Set());
+  for (let li = 0; li < K; li++) {
+    const g = topList[li];
+    for (const j of finalOut[g]) {
+      const lj = globalToLocal[j];
+      if (lj >= 0) localOut[li].add(lj);
+    }
+  }
+  return localOut;
 }
 
 const state = {
   edgeLayers: null,
   inDegSnapshots: null,
-  highDegSet: null,
   visibleSet: null,
+  topList: null,
+  globalToLocal: null,
+  localRole: null,
   pos: null,
   currentRound: 0,
   playing: false,
@@ -310,9 +397,13 @@ const state = {
   maxInAtEnd: 1,
   vizN: 0,
   vizK: 0,
-  hubCount: 0,
-  showTop: 0,
+  hubShow: 0,
+  highShow: 0,
+  highPicked: 0,
+  lowShow: 0,
+  lowPicked: 0,
   spreadCount: 0,
+  limitWarnings: [],
 };
 
 const canvas = document.getElementById("graphCanvas");
@@ -344,8 +435,12 @@ function palette() {
       bg: "#eef1f6",
       edgeDarkStack: "rgba(18, 28, 48, 0.085)",
       node: "rgba(90, 101, 112, 0.55)",
-      hub: "rgba(29, 111, 184, 0.92)",
-      hubRing: "rgba(29, 111, 184, 0.35)",
+      hub: "rgba(34, 130, 72, 0.92)",
+      hubRing: "rgba(34, 130, 72, 0.32)",
+      highNode: "rgba(35, 110, 200, 0.92)",
+      highRing: "rgba(35, 110, 200, 0.3)",
+      lowNode: "rgba(115, 65, 165, 0.88)",
+      lowRing: "rgba(115, 65, 165, 0.28)",
       text: "#5a6570",
       histBar: "rgba(29, 111, 184, 0.75)",
       histBarBorder: "rgba(29, 111, 184, 0.95)",
@@ -358,6 +453,10 @@ function palette() {
     node: "rgba(139, 156, 179, 0.45)",
     hub: "rgba(180, 214, 120, 0.95)",
     hubRing: "rgba(180, 214, 120, 0.28)",
+    highNode: "rgba(130, 190, 255, 0.92)",
+    highRing: "rgba(130, 190, 255, 0.28)",
+    lowNode: "rgba(190, 150, 245, 0.88)",
+    lowRing: "rgba(190, 150, 245, 0.24)",
     text: "#8b9cb3",
     histBar: "rgba(91, 155, 213, 0.75)",
     histBarBorder: "rgba(120, 190, 255, 0.9)",
@@ -401,7 +500,44 @@ function resizeAllCanvases() {
 }
 
 function worldToScreen(px, py, margin, innerW, innerH) {
-  return { x: margin + px * innerW, y: margin + py * innerH };
+  const scx = margin + innerW / 2;
+  const scy = margin + innerH / 2;
+  const Rs = (Math.min(innerW, innerH) / 2) * (1 - VIEW_DISK_INSET);
+  return {
+    x: scx + ((px - LAYOUT_DISK_CX) / LAYOUT_DISK_R) * Rs,
+    y: scy + ((py - LAYOUT_DISK_CY) / LAYOUT_DISK_R) * Rs,
+  };
+}
+
+/** Base rgba alphas match palette(); strength multiplies alpha (capped) so edges can read less transparent. */
+const EDGE_BASE_ALPHA_LIGHT = 0.085;
+const EDGE_BASE_ALPHA_DARK = 0.085;
+
+function edgeStrokeStyleForStrength(light, strengthMul) {
+  const m = Math.min(4, Math.max(0.25, strengthMul));
+  if (light) {
+    const a = Math.min(0.55, EDGE_BASE_ALPHA_LIGHT * m);
+    return `rgba(18, 28, 48, ${a})`;
+  }
+  const a = Math.min(0.42, EDGE_BASE_ALPHA_DARK * m);
+  return `rgba(130, 195, 255, ${a})`;
+}
+
+function readEdgeStrengthFromInput() {
+  const el = document.getElementById("graphEdgeStrength");
+  if (!el) return 1;
+  const v = parseFloat(el.value);
+  if (!Number.isFinite(v)) return 1;
+  return Math.min(4, Math.max(0.25, v));
+}
+
+function syncEdgeStrengthLabel() {
+  const el = document.getElementById("graphEdgeStrength");
+  const out = document.getElementById("graphEdgeStrengthVal");
+  if (!el || !out) return;
+  const m = readEdgeStrengthFromInput();
+  out.textContent = `${Math.round(m * 100)}%`;
+  el.setAttribute("aria-valuenow", String(m));
 }
 
 /**
@@ -505,44 +641,92 @@ function drawDegreeHistogram(inDegNow, N, roundIdx, totalRounds) {
 }
 
 function readGraphParamsFromInputs() {
-  const n = parseInt(document.getElementById("graphN").value, 10);
-  const k = parseInt(document.getElementById("graphK").value, 10);
-  const hubs = parseInt(document.getElementById("graphHubs").value, 10);
-  const showTop = parseInt(document.getElementById("graphShowTop").value, 10);
-  if (!Number.isFinite(n) || n < MIN_N || n > MAX_N) {
-    return { err: `N must be an integer from ${MIN_N} to ${MAX_N}.` };
+  const nRaw = parseInt(document.getElementById("graphN").value, 10);
+  const kRaw = parseInt(document.getElementById("graphK").value, 10);
+  const nHubRaw = parseInt(document.getElementById("graphHubs").value, 10);
+  const nHighRaw = parseInt(document.getElementById("graphHighShow").value, 10);
+  const nLowRaw = parseInt(document.getElementById("graphLowShow").value, 10);
+
+  if (!Number.isFinite(nRaw)) return { err: "N must be an integer." };
+  if (!Number.isFinite(kRaw)) return { err: "k must be an integer." };
+  if (!Number.isFinite(nHubRaw)) return { err: "Hubs must be an integer." };
+  if (!Number.isFinite(nHighRaw)) return { err: "Medium tier must be an integer." };
+  if (!Number.isFinite(nLowRaw)) return { err: "Low tier must be an integer." };
+
+  const warnings = [];
+
+  let n = nRaw;
+  if (n < MIN_N) {
+    n = MIN_N;
+    warnings.push(`N clamped to ${MIN_N}`);
+  } else if (n > MAX_N) {
+    n = MAX_N;
+    warnings.push(`N clamped to ${MAX_N}`);
   }
-  if (!Number.isFinite(k) || k < 1) {
-    return { err: "k must be a positive integer." };
+
+  let k = kRaw;
+  if (k < 1) {
+    k = 1;
+    warnings.push("k clamped to 1");
   }
-  if (k >= n) {
-    return { err: "Need k < N (each node needs distinct targets)." };
+  const kMaxByN = Math.max(1, n - 1);
+  if (k > kMaxByN) {
+    k = kMaxByN;
+    warnings.push(`k clamped to N−1 = ${kMaxByN}`);
   }
   if (k > MAX_K_CAP) {
-    return { err: `k must be at most ${MAX_K_CAP} on this page (performance).` };
+    k = MAX_K_CAP;
+    warnings.push(`k clamped to ${MAX_K_CAP} (page cap)`);
   }
-  if (!Number.isFinite(hubs) || hubs < 1) {
-    return { err: "Hubs must be at least 1." };
+
+  let nHub = Math.max(0, nHubRaw);
+  let nHigh = Math.max(0, nHighRaw);
+  let nLow = Math.max(0, nLowRaw);
+
+  if (nHub !== nHubRaw) warnings.push("Hubs clamped to ≥ 0");
+  if (nHigh !== nHighRaw) warnings.push("Medium tier clamped to ≥ 0");
+  if (nLow !== nLowRaw) warnings.push("Low tier clamped to ≥ 0");
+
+  if (nHub > n) {
+    nHub = n;
+    warnings.push(`Hubs clamped to N = ${n}`);
   }
-  if (hubs > n) {
-    return { err: "Hubs cannot exceed N." };
+  if (nHub + nHigh > n) {
+    nHigh = Math.max(0, n - nHub);
+    warnings.push(`Medium tier clamped so hubs+medium ≤ N (now ${nHigh})`);
   }
-  if (!Number.isFinite(showTop) || showTop < 1) {
-    return { err: "Show top must be at least 1." };
+  if (nLow > n) {
+    nLow = n;
+    warnings.push(`Low tier clamped to N = ${n}`);
   }
-  if (showTop > n) {
-    return { err: "Show top cannot exceed N." };
+  if (nHub + nHigh + nLow < 1) {
+    nHub = 1;
+    warnings.push("At least 1 vertex required; set hubs to 1");
   }
-  return { n, k, hubs, showTop };
+
+  return { n, k, nHub, nHigh, nLow, warnings };
 }
 
 function saveGraphParams() {
   try {
     const p = readGraphParamsFromInputs();
     if (p.err) return;
+    const tv = readTierVisibilityFromInputs();
     localStorage.setItem(
       GRAPH_PARAMS_KEY,
-      JSON.stringify({ n: p.n, k: p.k, hubs: p.hubs, showTop: p.showTop }),
+      JSON.stringify({
+        n: p.n,
+        k: p.k,
+        nHub: p.nHub,
+        nHigh: p.nHigh,
+        nLow: p.nLow,
+        drawScale: readDrawScaleFromInput(),
+        edgeStrength: readEdgeStrengthFromInput(),
+        showGreen: tv.showGreen,
+        showBlue: tv.showBlue,
+        showPurple: tv.showPurple,
+        differentColorEdges: readDifferentColorEdgesFromInput(),
+      }),
     );
   } catch (_) {}
 }
@@ -550,20 +734,153 @@ function saveGraphParams() {
 function restoreGraphParamsToInputs() {
   try {
     const raw = localStorage.getItem(GRAPH_PARAMS_KEY);
+    if (!raw) {
+      tryMigrateV1GraphParams();
+      syncDrawScaleLabel();
+      syncEdgeStrengthLabel();
+      return;
+    }
+    const o = JSON.parse(raw);
+    if (o.n != null) document.getElementById("graphN").value = String(o.n);
+    if (o.k != null) document.getElementById("graphK").value = String(o.k);
+    if (o.nHub != null) document.getElementById("graphHubs").value = String(o.nHub);
+    else if (o.hubs != null) document.getElementById("graphHubs").value = String(o.hubs);
+    if (o.nHigh != null) document.getElementById("graphHighShow").value = String(o.nHigh);
+    if (o.nLow != null) document.getElementById("graphLowShow").value = String(o.nLow);
+    if (o.drawScale != null) {
+      const el = document.getElementById("graphDrawScale");
+      if (el) {
+        const s = Number(o.drawScale);
+        if (Number.isFinite(s)) el.value = String(Math.min(3, Math.max(0.5, s)));
+      }
+    }
+    if (o.showGreen != null) {
+      const el = document.getElementById("graphShowGreen");
+      if (el) el.checked = !!o.showGreen;
+    }
+    if (o.showBlue != null) {
+      const el = document.getElementById("graphShowBlue");
+      if (el) el.checked = !!o.showBlue;
+    }
+    if (o.showPurple != null) {
+      const el = document.getElementById("graphShowPurple");
+      if (el) el.checked = !!o.showPurple;
+    }
+    if (o.differentColorEdges != null) {
+      const el = document.getElementById("graphEdgesDifferentColor");
+      if (el) el.checked = !!o.differentColorEdges;
+    }
+    if (o.edgeStrength != null) {
+      const el = document.getElementById("graphEdgeStrength");
+      if (el) {
+        const s = Number(o.edgeStrength);
+        if (Number.isFinite(s)) el.value = String(Math.min(4, Math.max(0.25, s)));
+      }
+    }
+    syncDrawScaleLabel();
+    syncEdgeStrengthLabel();
+  } catch (_) {
+    syncDrawScaleLabel();
+    syncEdgeStrengthLabel();
+  }
+}
+
+/** Legacy v1 key stored { hubs, showTop, ... }. */
+const GRAPH_PARAMS_KEY_V1 = "network-degree-graph-params-v1";
+
+function tryMigrateV1GraphParams() {
+  try {
+    const raw = localStorage.getItem(GRAPH_PARAMS_KEY_V1);
     if (!raw) return;
     const o = JSON.parse(raw);
     if (o.n != null) document.getElementById("graphN").value = String(o.n);
     if (o.k != null) document.getElementById("graphK").value = String(o.k);
-    if (o.hubs != null) document.getElementById("graphHubs").value = String(o.hubs);
-    if (o.showTop != null) document.getElementById("graphShowTop").value = String(o.showTop);
+    const hubs = Number(o.hubs);
+    const showTop = Number(o.showTop);
+    if (Number.isFinite(hubs) && hubs >= 0) document.getElementById("graphHubs").value = String(hubs);
+    if (Number.isFinite(showTop) && Number.isFinite(hubs)) {
+      document.getElementById("graphHighShow").value = String(Math.max(0, showTop - hubs));
+      document.getElementById("graphLowShow").value = "0";
+    }
   } catch (_) {}
 }
 
+function readDrawScaleFromInput() {
+  const el = document.getElementById("graphDrawScale");
+  if (!el) return 1;
+  const v = parseFloat(el.value);
+  if (!Number.isFinite(v)) return 1;
+  return Math.min(3, Math.max(0.5, v));
+}
+
+function syncDrawScaleLabel() {
+  const el = document.getElementById("graphDrawScale");
+  const out = document.getElementById("graphDrawScaleVal");
+  if (!el || !out) return;
+  const v = readDrawScaleFromInput();
+  out.textContent = `${Math.round(v * 100)}%`;
+  el.setAttribute("aria-valuenow", String(v));
+}
+
+function persistDrawScale() {
+  try {
+    const raw = localStorage.getItem(GRAPH_PARAMS_KEY);
+    let o = raw ? JSON.parse(raw) : {};
+    const p = readGraphParamsFromInputs();
+    if (!p.err) {
+      o.n = p.n;
+      o.k = p.k;
+      o.nHub = p.nHub;
+      o.nHigh = p.nHigh;
+      o.nLow = p.nLow;
+    }
+    o.drawScale = readDrawScaleFromInput();
+    o.edgeStrength = readEdgeStrengthFromInput();
+    const tv = readTierVisibilityFromInputs();
+    o.showGreen = tv.showGreen;
+    o.showBlue = tv.showBlue;
+    o.showPurple = tv.showPurple;
+    o.differentColorEdges = readDifferentColorEdgesFromInput();
+    localStorage.setItem(GRAPH_PARAMS_KEY, JSON.stringify(o));
+  } catch (_) {}
+}
+
+function readTierVisibilityFromInputs() {
+  const g = document.getElementById("graphShowGreen");
+  const b = document.getElementById("graphShowBlue");
+  const p = document.getElementById("graphShowPurple");
+  return {
+    showGreen: !g || g.checked,
+    showBlue: !b || b.checked,
+    showPurple: !p || p.checked,
+  };
+}
+
+function readDifferentColorEdgesFromInput() {
+  const el = document.getElementById("graphEdgesDifferentColor");
+  return !!(el && el.checked);
+}
+
+function isRoleTierVisible(role, tierVis) {
+  if (role === ROLE_HUB) return tierVis.showGreen;
+  if (role === ROLE_HIGH) return tierVis.showBlue;
+  return tierVis.showPurple;
+}
+
+function nodePaletteForRole(pal, role) {
+  if (role === ROLE_HUB) return { fill: pal.hub, ring: pal.hubRing };
+  if (role === ROLE_HIGH) return { fill: pal.highNode, ring: pal.highRing };
+  return { fill: pal.lowNode, ring: pal.lowRing };
+}
+
 function drawFrame() {
-  if (!state.edgeLayers || !state.pos || !state.visibleSet) return;
+  if (!state.edgeLayers || !state.pos || !state.visibleSet || !state.topList || !state.globalToLocal || !state.localRole) return;
 
   const N = state.vizN;
+  const Kvis = state.topList.length;
   const vis = state.visibleSet;
+  const g2l = state.globalToLocal;
+  const topList = state.topList;
   const pal = palette();
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, cssW, cssH);
@@ -578,24 +895,57 @@ function drawFrame() {
       ? new Uint32Array(N)
       : state.inDegSnapshots[Math.min(state.currentRound - 1, state.inDegSnapshots.length - 1)];
 
+  const tierVis = readTierVisibilityFromInputs();
+  const differentColorEdges = readDifferentColorEdgesFromInput();
+  const drawS = readDrawScaleFromInput();
+  const footPx = Math.min(16, Math.max(11, Math.round(11 + 5 * (drawS - 1))));
+
+  if (state.limitWarnings && state.limitWarnings.length) {
+    ctx.save();
+    ctx.fillStyle = "rgba(210, 60, 60, 0.95)";
+    ctx.font = `600 ${Math.max(12, footPx)}px system-ui, sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    const msg = `LIMITS: ${state.limitWarnings.join(" · ")}`;
+    ctx.fillText(msg, margin, margin);
+    ctx.restore();
+  }
+
+  let Kdraw = 0;
+  let maxDvis = 1;
+  for (let li = 0; li < Kvis; li++) {
+    if (!isRoleTierVisible(state.localRole[li], tierVis)) continue;
+    Kdraw++;
+    const d = inDegNow[topList[li]];
+    if (d > maxDvis) maxDvis = d;
+  }
+  const maxDcur = Math.max(1, maxDvis);
+
   const light = readTheme() === "light";
+  const edgeStrength = readEdgeStrengthFromInput();
   ctx.save();
-  ctx.lineWidth = Math.max(0.75, 1.1);
+  ctx.lineWidth = Math.min(10, Math.max(0.35, 1.05 * drawS));
   ctx.lineCap = "round";
   if (light) {
     ctx.globalCompositeOperation = "source-over";
-    ctx.strokeStyle = pal.edgeDarkStack;
+    ctx.strokeStyle = edgeStrokeStyleForStrength(true, edgeStrength);
   } else {
     ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = pal.edgeAdd;
+    ctx.strokeStyle = edgeStrokeStyleForStrength(false, edgeStrength);
   }
   let drawnEdgeCount = 0;
   for (let e = 0; e < edges.length; e++) {
     const [a, b] = edges[e];
-    if (!vis.has(a) && !vis.has(b)) continue;
+    if (!vis.has(a) || !vis.has(b)) continue;
+    const la = g2l[a];
+    const lb = g2l[b];
+    if (la < 0 || lb < 0) continue;
+    if (!isRoleTierVisible(state.localRole[la], tierVis)) continue;
+    if (!isRoleTierVisible(state.localRole[lb], tierVis)) continue;
+    if (differentColorEdges && state.localRole[la] === state.localRole[lb]) continue;
     drawnEdgeCount++;
-    const pa = worldToScreen(state.pos[a].x, state.pos[a].y, margin, innerW, innerH);
-    const pb = worldToScreen(state.pos[b].x, state.pos[b].y, margin, innerW, innerH);
+    const pa = worldToScreen(state.pos[la].x, state.pos[la].y, margin, innerW, innerH);
+    const pb = worldToScreen(state.pos[lb].x, state.pos[lb].y, margin, innerW, innerH);
     ctx.beginPath();
     ctx.moveTo(pa.x, pa.y);
     ctx.lineTo(pb.x, pb.y);
@@ -603,39 +953,48 @@ function drawFrame() {
   }
   ctx.restore();
 
-  let maxDvis = 1;
-  for (let i = 0; i < N; i++) {
-    if (vis.has(i) && inDegNow[i] > maxDvis) maxDvis = inDegNow[i];
-  }
-  const maxDcur = Math.max(1, maxDvis);
-  const { rMin, rMax } = nodeRadiusRangeForFit(innerW, innerH, Math.max(state.showTop, 8));
+  const { rMin, rMax } = nodeRadiusRangeForFit(innerW, innerH, Math.max(Kdraw || 1, 8));
 
-  const drawOrder = Array.from({ length: N }, (_, i) => i)
-    .filter((i) => vis.has(i))
-    .sort((a, b) => inDegNow[a] - inDegNow[b]);
+  const drawOrder = Array.from({ length: Kvis }, (_, li) => li).sort(
+    (a, b) => inDegNow[topList[a]] - inDegNow[topList[b]],
+  );
 
-  for (const k of drawOrder) {
-    const d = inDegNow[k];
-    const r = rMin + (rMax - rMin) * (d / maxDcur);
-    const ringExtra = Math.max(0.9, r * 0.5);
-    const p = worldToScreen(state.pos[k].x, state.pos[k].y, margin, innerW, innerH);
-    const isHighDeg = state.highDegSet.has(k);
-    if (isHighDeg) {
+  if (Kdraw === 0) {
+    ctx.fillStyle = pal.text;
+    ctx.font = `${footPx}px system-ui, sans-serif`;
+    ctx.fillText("All tiers hidden — turn on at least one: Green, Blue, or Purple.", margin, cssH / 2);
+  } else {
+    for (const li of drawOrder) {
+      const role = state.localRole[li];
+      if (!isRoleTierVisible(role, tierVis)) continue;
+      const d = inDegNow[topList[li]];
+      const rBase = rMin + (rMax - rMin) * (d / maxDcur);
+      const r = rBase * drawS;
+      const ringExtra = Math.max(0.85 * drawS, r * 0.45);
+      const p = worldToScreen(state.pos[li].x, state.pos[li].y, margin, innerW, innerH);
+      const { fill, ring } = nodePaletteForRole(pal, role);
       ctx.beginPath();
-      ctx.fillStyle = pal.hubRing;
+      ctx.fillStyle = ring;
       ctx.arc(p.x, p.y, r + ringExtra, 0, Math.PI * 2);
       ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = fill;
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.beginPath();
-    ctx.fillStyle = isHighDeg ? pal.hub : pal.node;
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
   }
 
+  const hiddenTiers = [];
+  if (!tierVis.showGreen) hiddenTiers.push("green");
+  if (!tierVis.showBlue) hiddenTiers.push("blue");
+  if (!tierVis.showPurple) hiddenTiers.push("purple");
+  const hideNote = hiddenTiers.length ? ` · hidden: ${hiddenTiers.join(",")}` : "";
+  const edgeModeNote = differentColorEdges ? " · edges: different colors only" : "";
+
   ctx.fillStyle = pal.text;
-  ctx.font = "12px system-ui, sans-serif";
+  ctx.font = `${footPx}px system-ui, sans-serif`;
   ctx.fillText(
-    `Round ${state.currentRound} / ${state.vizK} · N=${N} · top ${state.showTop} vertices (final in-degree) · ${drawnEdgeCount.toLocaleString()} edges drawn · max in-degree ${maxDegInSnapshot(inDegNow)}`,
+    `Round ${state.currentRound} / ${state.vizK} · N=${N} · K=${Kvis} (green ${state.hubShow} · blue ${state.highPicked}${state.highPicked < state.highShow ? "/" + state.highShow + " requested" : ""} · purple ${state.lowPicked}${state.lowPicked < state.lowShow ? "/" + state.lowShow + " requested" : ""}) · drawing ${Kdraw}/${Kvis} verts · ${drawnEdgeCount.toLocaleString()} edges · max in ${maxDegInSnapshot(inDegNow)}${hideNote}${edgeModeNote}`,
     margin,
     cssH - 6,
   );
@@ -669,7 +1028,7 @@ function stopPlayback() {
 
 function scheduleNextFrame() {
   if (!state.playing) return;
-  const ms = Math.max(80, parseInt(speedInput.value, 10) || 450);
+  const ms = Math.max(50, parseInt(speedInput.value, 10) || 50);
   state.timer = setTimeout(tick, ms);
 }
 
@@ -687,7 +1046,7 @@ function tick() {
     syncPlayLabel();
     const N = state.vizN;
     setStatus(
-      `Complete: N=${N}, ${K} layers, ${N * K} directed edges. Drawn: top ${state.showTop} vertices + incident edges. Ring: top ${state.hubCount} by final in-degree.`,
+      `Complete: N=${N}, ${K} layers. Green ${state.hubShow} · blue ${state.highPicked} · purple ${state.lowPicked}; induced edges only.`,
     );
   } else {
     scheduleNextFrame();
@@ -700,36 +1059,71 @@ function runNewSimulation() {
     setStatus(params.err);
     return;
   }
-  const { n: N, k: K, hubs: hubHighlight, showTop } = params;
+  const { n: N, k: K, nHub, nHigh, nLow, warnings } = params;
+
+  // Reflect clamped values back into inputs.
+  document.getElementById("graphN").value = String(N);
+  document.getElementById("graphK").value = String(K);
+  document.getElementById("graphHubs").value = String(nHub);
+  document.getElementById("graphHighShow").value = String(nHigh);
+  document.getElementById("graphLowShow").value = String(nLow);
 
   stopPlayback();
   setStatus("Simulating…");
   const t0 = performance.now();
   const { inDeg, out: finalOut, edgeLayers, inDegSnapshots } = runRecordedSimulation(N, K, VIZ_FOF);
-  const spreadCount = Math.min(LAYOUT_SPREAD_MAX, N);
-  const { pos, highDegSet } = computeLayoutFromDegrees(N, inDeg, spreadCount, hubHighlight, finalOut);
-  const visibleSet = computeVisibleTopByFinalInDegree(inDeg, N, showTop);
+  const { visibleSet, topList, hubG, highG, actualHigh, actualLow } = buildMixedTopList(inDeg, N, nHub, nHigh, nLow);
+  const Kvis = topList.length;
+  if (Kvis < 1) {
+    setStatus("No vertices to draw (check counts).");
+    return;
+  }
+  const globalToLocal = buildGlobalToLocal(topList, N);
+  const localOut = buildInducedLocalOut(topList, globalToLocal, finalOut);
+  const localInDeg = new Uint32Array(Kvis);
+  const localRole = new Uint8Array(Kvis);
+  for (let li = 0; li < Kvis; li++) {
+    const g = topList[li];
+    localInDeg[li] = inDeg[g];
+    if (hubG.has(g)) localRole[li] = ROLE_HUB;
+    else if (highG.has(g)) localRole[li] = ROLE_HIGH;
+    else localRole[li] = ROLE_LOW;
+  }
+
+  const spreadLocal = Math.min(LAYOUT_SPREAD_MAX, Kvis);
+  const hubLocal = Math.min(nHub, Kvis);
+  const { pos } = computeLayoutFromDegrees(Kvis, localInDeg, spreadLocal, hubLocal, localOut);
+
   let mx = 1;
   for (let i = 0; i < N; i++) if (inDeg[i] > mx) mx = inDeg[i];
 
   state.edgeLayers = edgeLayers;
   state.inDegSnapshots = inDegSnapshots;
-  state.highDegSet = highDegSet;
   state.visibleSet = visibleSet;
+  state.topList = topList;
+  state.globalToLocal = globalToLocal;
+  state.localRole = localRole;
   state.pos = pos;
   state.maxInAtEnd = mx;
   state.currentRound = 0;
   state.vizN = N;
   state.vizK = K;
-  state.hubCount = hubHighlight;
-  state.showTop = showTop;
-  state.spreadCount = spreadCount;
+  state.hubShow = nHub;
+  state.highShow = nHigh;
+  state.highPicked = actualHigh;
+  state.lowShow = nLow;
+  state.lowPicked = actualLow;
+  state.spreadCount = spreadLocal;
+  state.limitWarnings = Array.isArray(warnings) ? warnings : [];
 
   saveGraphParams();
 
   const dt = (performance.now() - t0).toFixed(0);
+  const highNote = actualHigh < nHigh ? ` (only ${actualHigh} ranks after hubs)` : "";
+  const lowNote = actualLow < nLow ? ` (only ${actualLow} vertices left after green/blue)` : "";
+  const limNote = state.limitWarnings.length ? ` Limits hit: ${state.limitWarnings.join("; ")}.` : "";
   setStatus(
-    `Ready in ${dt} ms. Only the top ${showTop} vertices by final in-degree are drawn as disks; edges touch at least one of them. ${hubHighlight} hub ring among those. Press Play.`,
+    `Ready in ${dt} ms.${limNote} Green = top ${nHub} hubs; blue = next ${actualHigh} by rank${highNote}; purple = ${actualLow} random from the rest${lowNote}. Induced edges. Press Play.`,
   );
   drawFrame();
 }
@@ -761,6 +1155,38 @@ document.getElementById("graphThemeToggle").addEventListener("click", () => {
 document.getElementById("graphApplyParams").addEventListener("click", () => {
   runNewSimulation();
 });
+
+const graphDrawScaleEl = document.getElementById("graphDrawScale");
+if (graphDrawScaleEl) {
+  graphDrawScaleEl.addEventListener("input", () => {
+    syncDrawScaleLabel();
+    persistDrawScale();
+    drawFrame();
+  });
+}
+
+const graphEdgeStrengthEl = document.getElementById("graphEdgeStrength");
+if (graphEdgeStrengthEl) {
+  graphEdgeStrengthEl.addEventListener("input", () => {
+    syncEdgeStrengthLabel();
+    persistDrawScale();
+    drawFrame();
+  });
+}
+
+function bindTierToggle(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener("change", () => {
+      persistDrawScale();
+      drawFrame();
+    });
+  }
+}
+bindTierToggle("graphShowGreen");
+bindTierToggle("graphShowBlue");
+bindTierToggle("graphShowPurple");
+bindTierToggle("graphEdgesDifferentColor");
 
 playBtn.addEventListener("click", () => {
   if (!state.edgeLayers) return;

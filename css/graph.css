@@ -10,6 +10,45 @@
   font-size: 0.95rem;
 }
 
+.graph-page .graph-lead--about p {
+  margin: 0 0 0.85rem;
+}
+
+.graph-page .graph-lead--about p:last-child {
+  margin-bottom: 0;
+}
+
+.graph-page .graph-lead--about p + p,
+.graph-page .graph-lead--about ul + p {
+  margin-top: 0.35rem;
+}
+
+/* Use .graph-lead-subhead on a <p> — do not use p > strong:first-child (inline bold at sentence start would become block). */
+.graph-page .graph-lead--about .graph-lead-subhead > strong:first-child {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.graph-page .graph-lead--about ul {
+  margin: 0 0 0.85rem;
+  padding-left: 1.25rem;
+}
+
+.graph-page .graph-lead--about li {
+  margin-bottom: 0.45rem;
+}
+
+.graph-page .graph-lead--about li:last-child {
+  margin-bottom: 0;
+}
+
+.graph-page .graph-lead--about a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
 .graph-params {
   display: flex;
   flex-wrap: wrap;
@@ -61,29 +100,76 @@
   filter: brightness(1.08);
 }
 
-.graph-controls {
+.graph-params .graph-tier-toggles {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  width: 100%;
+  padding-top: 0.25rem;
+}
+
+.graph-params .tier-toggle-heading {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 500;
+  margin-right: 0.25rem;
+}
+
+.graph-params .tier-cb--wide {
+  flex: 1 1 14rem;
+  max-width: 100%;
+  line-height: 1.35;
+  align-items: flex-start;
+}
+
+.graph-params .tier-cb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.graph-params .tier-cb input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.graph-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   width: 100%;
   max-width: 52rem;
   margin: 0 auto 1rem;
 }
 
-.graph-controls .field {
+.graph-controls-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.graph-controls-toolbar .field {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
 }
 
-.graph-controls .field label {
+.graph-controls-toolbar .field label {
   font-size: 0.8rem;
   color: var(--muted);
   font-weight: 500;
 }
 
-.graph-controls .field input[type="number"] {
+.graph-controls-toolbar .field input[type="number"] {
   width: 5.5rem;
   font: inherit;
   padding: 0.4rem 0.55rem;
@@ -93,7 +179,99 @@
   color: var(--text);
 }
 
-.graph-controls button {
+.graph-controls-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.graph-controls-sliders .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.graph-controls-sliders .field label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Full-width track so the thumb can reach both ends; no fixed max-width cap */
+.graph-controls-sliders input[type="range"] {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  height: 1.75rem;
+  cursor: pointer;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.graph-controls-sliders input[type="range"]::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--input-border);
+}
+
+.graph-controls-sliders input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.graph-controls-sliders input[type="range"]::-moz-range-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--input-border);
+}
+
+.graph-controls-sliders input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  cursor: pointer;
+}
+
+.graph-controls-sliders input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.35;
+}
+
+.graph-controls .field-edge-strength .edge-strength-value {
+  font-weight: 600;
+  color: var(--text);
+  margin-left: 0.25rem;
+}
+
+.graph-controls .field-draw-scale .draw-scale-value {
+  font-weight: 600;
+  color: var(--text);
+  margin-left: 0.25rem;
+}
+
+.graph-controls-toolbar button {
   font: inherit;
   cursor: pointer;
   padding: 0.45rem 0.95rem;
@@ -104,17 +282,17 @@
   font-weight: 600;
 }
 
-.graph-controls button:hover {
+.graph-controls-toolbar button:hover {
   background: var(--btn-hover);
 }
 
-.graph-controls button.secondary {
+.graph-controls-toolbar button.secondary {
   background: transparent;
   color: var(--muted);
   font-weight: 500;
 }
 
-.graph-controls button.secondary:hover {
+.graph-controls-toolbar button.secondary:hover {
   color: var(--text);
   border-color: var(--accent);
 }
@@ -208,17 +386,17 @@
     width: 100%;
   }
 
-  .graph-controls {
+  .graph-controls-toolbar {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .graph-controls .field input[type="number"] {
+  .graph-controls-toolbar .field input[type="number"] {
     width: 100%;
     max-width: none;
   }
 
-  .graph-controls button {
+  .graph-controls-toolbar button {
     width: 100%;
   }
 }

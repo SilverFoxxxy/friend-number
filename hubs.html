@@ -19,40 +19,105 @@
       </div>
     </header>
 
-    <p class="graph-lead">
-      <strong>p = 100%</strong> friend-of-a-friend (same directed round-robin rule as the distribution page). Set <strong>N</strong>, <strong>k</strong>, and how many <strong>hub</strong> vertices to ring-highlight (top by final in-degree).
-      Each round is a <strong>layer</strong> of <strong>N</strong> new edges (node order) for playback. By default only the <strong>Show top</strong> vertices with highest <strong>final in-degree</strong> are drawn as disks (set to <strong>N</strong> to see everyone). An edge is drawn if <strong>either</strong> end is in that set. Layout uses the full graph, then force-directed polish. Histogram still shows the <strong>full</strong> in-degree distribution. Vertex <strong>radius</strong> scales with current in-degree among visible vertices (max <strong>3×</strong> min).
-      <strong>Dark mode:</strong> edges use additive blending (brighter where they overlap). <strong>Light mode:</strong> edges are semi-transparent dark strokes that stack for density.
-    </p>
+    <div class="graph-lead graph-lead--about">
+      <p>
+        This page runs a <strong>directed</strong> “friend-of-a-friend” process at <strong>p = 100%</strong> (the same rule as the
+        <a href="distribution.html">degree distribution</a> page). Time moves in <strong>rounds</strong>: each round adds one new
+        directed edge from every node, so you can press <strong>Play</strong> and watch the network grow.
+      </p>
+      <p class="graph-lead-subhead"><strong>What the colors mean</strong></p>
+      <ul>
+        <li><strong>Green</strong> — the top few nodes by <strong>final in-degree</strong> (the “hubs” you asked for).</li>
+        <li><strong>Blue</strong> — the <strong>next</strong> nodes in that ranking, right after green (still high degree, but not hubs).</li>
+        <li><strong>Purple</strong> — a <strong>random</strong> sample from everyone who is not green or blue, so you can see how the rest of the network connects.</li>
+      </ul>
+      <p>
+        Only these highlighted nodes are placed on the canvas. A line is drawn only when <strong>both</strong> ends of an edge are
+        included; you can hide whole colors with the <strong>Draw</strong> toggles. Optionally, show only edges between <strong>different</strong>
+        colors (see below). The strip chart under the graph is still the <strong>full</strong> in-degree histogram
+        for all <strong>N</strong> nodes. Dot sizes reflect in-degree among visible nodes (up to <strong>3×</strong> the smallest).
+      </p>
+      <p class="graph-lead-subhead">
+        <strong>Display:</strong> in dark mode, edges add together (glow). In light mode, edges stack as soft strokes.
+      </p>
+    </div>
 
     <div class="graph-params" role="group" aria-label="Simulation size">
       <div class="field">
         <label for="graphN">N (nodes)</label>
-        <input id="graphN" type="number" min="10" max="5000" step="1" value="150" inputmode="numeric" />
+        <input id="graphN" type="number" min="10" max="100000" step="1" value="10000" inputmode="numeric" />
       </div>
       <div class="field">
         <label for="graphK">k (rounds)</label>
-        <input id="graphK" type="number" min="1" max="200" step="1" value="15" inputmode="numeric" />
+        <input id="graphK" type="number" min="1" max="200" step="1" value="20" inputmode="numeric" />
       </div>
       <div class="field">
-        <label for="graphHubs">Hubs (highlight top)</label>
-        <input id="graphHubs" type="number" min="1" max="5000" step="1" value="10" inputmode="numeric" />
+        <label for="graphHubs">Hubs (green)</label>
+        <input id="graphHubs" type="number" min="0" max="100000" step="1" value="20" inputmode="numeric" title="Top this many vertices by final in-degree" />
       </div>
       <div class="field">
-        <label for="graphShowTop">Show top (in-degree)</label>
-        <input id="graphShowTop" type="number" min="1" max="5000" step="1" value="35" inputmode="numeric" title="Draw only this many vertices with highest final in-degree; edges shown if either end is in this set" />
+        <label for="graphHighShow">Medium tier (blue)</label>
+        <input id="graphHighShow" type="number" min="0" max="100000" step="1" value="20" inputmode="numeric" title="Next ranks after hubs, same global sort by final in-degree" />
+      </div>
+      <div class="field">
+        <label for="graphLowShow">Low tier (purple)</label>
+        <input id="graphLowShow" type="number" min="0" max="100000" step="1" value="50" inputmode="numeric" title="Random vertices from everyone not in green or blue" />
       </div>
       <button type="button" id="graphApplyParams" class="apply-params">Apply &amp; regenerate</button>
+      <div class="graph-tier-toggles" role="group" aria-label="Which tiers to draw">
+        <span class="tier-toggle-heading">Draw</span>
+        <label class="tier-cb"><input type="checkbox" id="graphShowGreen" checked /> Green</label>
+        <label class="tier-cb"><input type="checkbox" id="graphShowBlue" checked /> Blue</label>
+        <label class="tier-cb"><input type="checkbox" id="graphShowPurple" checked /> Purple</label>
+        <label class="tier-cb tier-cb--wide" for="graphEdgesDifferentColor">
+          <input type="checkbox" id="graphEdgesDifferentColor" />
+          Show only different-colored edges
+        </label>
+      </div>
     </div>
 
-    <div class="graph-controls" role="group" aria-label="Animation controls">
-      <button type="button" id="graphPlayPause" aria-pressed="false">Play</button>
-      <button type="button" id="graphStep" class="secondary">Step</button>
-      <button type="button" id="graphJumpEnd" class="secondary">Show all rounds</button>
-      <button type="button" id="graphRestart" class="secondary">New random run</button>
-      <div class="field">
-        <label for="graphSpeed">Delay (ms)</label>
-        <input id="graphSpeed" type="number" min="80" max="3000" step="20" value="450" inputmode="numeric" />
+    <div class="graph-controls" role="group" aria-label="Animation and display">
+      <div class="graph-controls-toolbar">
+        <button type="button" id="graphPlayPause" aria-pressed="false">Play</button>
+        <button type="button" id="graphStep" class="secondary">Step</button>
+        <button type="button" id="graphJumpEnd" class="secondary">Show all rounds</button>
+        <button type="button" id="graphRestart" class="secondary">New random run</button>
+        <div class="field">
+          <label for="graphSpeed">Delay (ms)</label>
+          <input id="graphSpeed" type="number" min="50" max="3000" step="10" value="50" inputmode="numeric" />
+        </div>
+      </div>
+      <div class="graph-controls-sliders">
+        <div class="field field-draw-scale">
+          <label for="graphDrawScale">Draw scale <span class="draw-scale-value" id="graphDrawScaleVal">100%</span></label>
+          <input
+            id="graphDrawScale"
+            type="range"
+            min="0.5"
+            max="3"
+            step="0.1"
+            value="1"
+            aria-valuemin="0.5"
+            aria-valuemax="3"
+            aria-valuenow="1"
+            title="Thicker edges and larger vertices for slides or print"
+          />
+        </div>
+        <div class="field field-edge-strength">
+          <label for="graphEdgeStrength">Edge strength <span class="edge-strength-value" id="graphEdgeStrengthVal">100%</span></label>
+          <input
+            id="graphEdgeStrength"
+            type="range"
+            min="0.25"
+            max="4"
+            step="0.05"
+            value="1"
+            aria-valuemin="0.25"
+            aria-valuemax="4"
+            aria-valuenow="1"
+            title="Higher = less transparent edges (multiplier on base opacity)"
+          />
+        </div>
       </div>
     </div>
 
